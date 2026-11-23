@@ -1,4 +1,4 @@
-import type { InstanceInfo, ModuleInfo, PortInfo } from "./types";
+import type { DesignUnitRange, InstanceInfo, ModuleInfo, PortInfo } from "./types";
 import { parseOverrides, parseParameters } from "./parameters";
 
 function computeLineStarts(s: string): number[] {
@@ -102,6 +102,7 @@ function parseVhdlPorts(portListSrc: string, lineStarts?: number[], baseOffset =
           name,
           direction: m[2]?.toLowerCase() ?? "in",
           width: widthMatch ? type : undefined,
+          ...(/^(?:bit|boolean|std_logic|std_ulogic)$/i.test(type) ? { scalar: true as const } : {}),
           ...(defaultValue !== undefined ? { hasDefault: true } : {}),
           line: lineStarts ? lineAt(lineStarts, baseOffset + entryStart + namesStart + nameStart + leading) : undefined,
         });
@@ -113,20 +114,20 @@ function parseVhdlPorts(portListSrc: string, lineStarts?: number[], baseOffset =
   return ports;
 }
 
-function findEnd(stripped: string, from: number, name: string, extraTag?: string): number {
+function findEnd(stripped: string, from: number, limit: number, name: string, extraTag?: string): number {
   // function/procedure（及 process/block/record）可用裸 end;、end <类型>; 或 end <类型> <标签>; 收尾，
   // 需按嵌套深度判断，否则内层块的裸 end; 会被误认为 entity/architecture 终点，
   // 导致其后的例化边静默丢失。已知边界：体内 function 原型声明（无 end 收尾）会使深度
   // 计数偏正，终点退化为文末兜底（多收而非漏收）；原型在 architecture 体内罕见，可接受。
   const re =
-    /\b(process|function|procedure|block|record)\b|\bend\s*(?:(entity|architecture)(?:\s+[A-Za-z_]\w*)?|([A-Za-z_]\w*)(?:\s+[A-Za-z_]\w*)?)\s*;/gi;
+    /\b(process|function|procedure|block|record)\b|\bend\s*(?:(entity|architecture)(?:\s+[A-Za-z_]\w*)?|([A-Za-z_]\w*)(?:\s+[A-Za-z_]\w*)?)?\s*;/gi;
   const openers = new Set(["process", "function", "procedure", "block", "record"]);
   // end if;/end loop;/end case;/end generate; 的 opener 未计数，其收尾直接跳过
   const skipTags = new Set(["if", "loop", "case", "generate"]);
   re.lastIndex = from;
   let depth = 0;
   let em: RegExpExecArray | null;
-  while ((em = re.exec(stripped))) {
+  while ((em = re.exec(stripped)) && em.index < limit) {
     if (em[1]) {
       depth++;
       continue;
@@ -159,22 +160,32 @@ function findEnd(stripped: string, from: number, name: string, extraTag?: string
     if (depth === 0) return em.index + em[0].length;
     depth--;
   }
-  return stripped.length;
+  return limit;
+}
+
+function vhdlDesignUnits(stripped: string): DesignUnitRange[] {
+  const pattern = /\b(?:entity\s+([A-Za-z_]\w*)|architecture\s+([A-Za-z_]\w*)\s+of\s+([A-Za-z_]\w*))\s+is\b/gi;
+  const matches = [...stripped.matchAll(pattern)];
+  return matches.map((match, index) => {
+    const entity = match[1] ?? match[3], architecture = match[2];
+    const bodyStart = match.index + match[0].length;
+    const end = findEnd(stripped, bodyStart, matches[index + 1]?.index ?? stripped.length, architecture ? "architecture" : entity, architecture);
+    return { name: entity, architecture, start: match.index, bodyStart, end };
+  });
 }
 
 /** 完整解析：entity 定义、端口、例化（component / direct entity，按 architecture 归属）。withPorts=false 时跳过端口提取（第一级结构扫描用）；withConn=true 时额外提取 port map 连接（信号链分析用）。 */
-export function parseVhdl(src: string, file: string, withPorts = true, withConn = false): ModuleInfo[] {
+export function parseVhdl(src: string, file: string, withPorts = true, withConn = false, onUnit?: (unit: DesignUnitRange) => void): ModuleInfo[] {
   const stripped = stripVhdlComments(src);
   const expressions = withPorts || withConn ? stripVhdlComments(src, false) : "";
   const lineStarts = computeLineStarts(stripped);
   const byName = new Map<string, ModuleInfo>();
 
-  const entRe = /\bentity\s+([A-Za-z_]\w*)\s+is\b/gi;
-  let m: RegExpExecArray | null;
-  while ((m = entRe.exec(stripped))) {
-    const name = m[1];
-    const bodyEnd = findEnd(stripped, entRe.lastIndex, name);
-    const body = stripped.slice(entRe.lastIndex, bodyEnd);
+  const units = vhdlDesignUnits(stripped);
+  if (onUnit) units.forEach(onUnit);
+  for (const { name, architecture, start, bodyStart, end } of units) {
+    if (architecture) continue;
+    const body = stripped.slice(bodyStart, end);
 
     let ports: PortInfo[] = [];
     let parameters: ModuleInfo["parameters"];
@@ -182,51 +193,47 @@ export function parseVhdl(src: string, file: string, withPorts = true, withConn 
       const generic = /\bgeneric\s*\(/i.exec(body);
       if (generic) {
         const open = generic.index + generic[0].length - 1, close = skipBalanced(body, open);
-        if (close > 0) parameters = parseParameters(body.slice(open + 1, close - 1), expressions.slice(entRe.lastIndex + open + 1, entRe.lastIndex + close - 1), true, false, offset => lineAt(lineStarts, entRe.lastIndex + open + 1 + offset));
+        if (close > 0) parameters = parseParameters(body.slice(open + 1, close - 1), expressions.slice(bodyStart + open + 1, bodyStart + close - 1), true, false, offset => lineAt(lineStarts, bodyStart + open + 1 + offset));
       }
       const portKw = /\bport\s*\(/i.exec(body);
       if (portKw) {
         const open = portKw.index + portKw[0].length - 1;
         const close = skipBalanced(body, open);
-        if (close > 0) ports = parseVhdlPorts(body.slice(open + 1, close - 1), lineStarts, entRe.lastIndex + open + 1);
+        if (close > 0) ports = parseVhdlPorts(body.slice(open + 1, close - 1), lineStarts, bodyStart + open + 1);
       }
     }
 
     byName.set(name.toLowerCase(), {
       name,
       file,
-      line: lineAt(lineStarts, m.index),
+      line: lineAt(lineStarts, start),
       ports,
       ...(parameters ? { parameters } : {}),
       instances: [],
       vhdl: { entity: true, architectures: [] },
     });
-    entRe.lastIndex = bodyEnd;
   }
 
   const instRe =
     /([A-Za-z_]\w*)\s*:\s*(?:entity\s+(?:(\w+)\s*\.\s*)?(\w+)(?:\s*\(\s*\w+\s*\))?(?=\s*;|\s+(?:generic\s+map|port\s+map))|component\s+(\w+)(?=\s*;|\s+(?:generic\s+map|port\s+map))|(\w+)\s+(?:generic\s+map|port\s+map))/gi;
-  const archRe = /\barchitecture\s+(\w+)\s+of\s+([A-Za-z_]\w*)\s+is\b/gi;
-  while ((m = archRe.exec(stripped))) {
-    const archEnd = findEnd(stripped, archRe.lastIndex, "architecture", m[1]);
-    const body = stripped.slice(archRe.lastIndex, archEnd);
-    const bodyStart = archRe.lastIndex;
-    archRe.lastIndex = archEnd;
+  for (const { name: entity, architecture, start, bodyStart, end } of units) {
+    if (!architecture) continue;
+    const body = stripped.slice(bodyStart, end);
     // architecture 与 entity 分文件时本文件找不到 entity：保留例化，归属 architecture
     // 语句中的 entity 名，由 model 层按名归并到对应模块定义
-    let owner = byName.get(m[2].toLowerCase());
+    let owner = byName.get(entity.toLowerCase());
     if (!owner) {
       owner = {
-        name: m[2],
+        name: entity,
         file,
-        line: lineAt(lineStarts, m.index),
+        line: lineAt(lineStarts, start),
         ports: [],
         instances: [],
         vhdl: { entity: false, architectures: [] },
       };
-      byName.set(m[2].toLowerCase(), owner);
+      byName.set(entity.toLowerCase(), owner);
     }
-    owner.vhdl!.architectures.push(m[1]);
+    owner.vhdl!.architectures.push(architecture);
     let im: RegExpExecArray | null;
     instRe.lastIndex = 0;
     while ((im = instRe.exec(body))) {
@@ -235,6 +242,7 @@ export function parseVhdl(src: string, file: string, withPorts = true, withConn 
       const info: InstanceInfo = {
         module,
         inst: im[1],
+        ...(im[3] ? { library: (im[2] ?? "work").toLowerCase() } : {}),
         line: lineAt(lineStarts, bodyStart + im.index),
       };
       if (withConn) {

@@ -87,7 +87,7 @@ const signalKey = (mod: SignalModule, name: string, proc = -1) => {
 function processAccess(text: string, name: string, file: string, direction: TraceDirection): boolean {
   const assignments = /(^|[;\n)]|\bbegin\b|\bthen\b|\belse\b|\bselect\b)\s*([A-Za-z_]\w*)(?:\s*\.\s*\w+)*\s*(?:\[[^\]]*\]|\([^)]*\))?\s*(<=|:=|=(?!=))/gi;
   let writes = false;
-  const reads = text.replace(assignments, (whole, prefix: string, target: string, operator: string) => {
+  const reads = text.replace(assignments, (_whole, prefix: string, target: string, operator: string) => {
     if (same(target, name, file)) writes = true;
     return prefix + " " + operator;
   });

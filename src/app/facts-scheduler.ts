@@ -1,5 +1,6 @@
 import type { FileFacts } from "../analysis/facts";
 import type { RuleDiagnostic } from "../analysis/general-rules";
+import { analysisFailure } from "../analysis/check-file";
 import { runProjectRules } from "../analysis/project-rules";
 
 interface FactsInput {
@@ -22,10 +23,10 @@ interface FactsAnalysis {
   diagnostics: RuleDiagnostic[];
 }
 
-type FactsAnalyzer = (file: string, content: string) => Promise<FactsAnalysis>;
+type FactsAnalyzer = (file: string, content: string) => Promise<FactsAnalysis | null>;
 
 interface PendingAnalysis {
-  resolve(result: FactsAnalysis): void;
+  resolve(result: FactsAnalysis | null): void;
   reject(error: Error): void;
 }
 
@@ -80,7 +81,7 @@ export function createFactsScheduler(context: FactsSchedulerContext, analyzer?: 
     pending.clear();
   }
 
-  function analyzeInWorker(file: string, content: string): Promise<FactsAnalysis> {
+  function analyzeInWorker(file: string, content: string): Promise<FactsAnalysis | null> {
     if (!worker) {
       worker = new Worker(new URL("../analysis/facts-worker.ts", import.meta.url), { type: "module" });
       worker.onmessage = event => {
@@ -88,8 +89,8 @@ export function createFactsScheduler(context: FactsSchedulerContext, analyzer?: 
         const request = pending.get(response.id);
         if (!request) return;
         pending.delete(response.id);
-        if (response.error) request.reject(new Error(response.error));
-        else request.resolve({ fingerprint: response.fingerprint, facts: response.facts, diagnostics: response.diagnostics });
+        if ("error" in response) request.reject(new Error(response.error));
+        else request.resolve(response.result);
       };
       worker.onerror = event => {
         const error = new Error(event.message || "事实分析 Worker 失败");
@@ -99,14 +100,33 @@ export function createFactsScheduler(context: FactsSchedulerContext, analyzer?: 
         worker = undefined;
       };
     }
-    return new Promise<FactsAnalysis>((resolve, reject) => {
+    return new Promise<FactsAnalysis | null>((resolve, reject) => {
       const id = ++serial;
       pending.set(id, { resolve, reject });
-      worker!.postMessage({ id, file, content });
+      worker!.postMessage({ id, file, content, knownFingerprint: versions.get(file) });
     });
   }
 
   const analyze = analyzer ?? analyzeInWorker;
+
+  async function update(file: string, content: string, request: number): Promise<void> {
+    try {
+      const next = await analyze(file, content);
+      if (generation !== request || !next || versions.get(file) === next.fingerprint) return;
+      failures.delete(file);
+      facts.set(file, next.facts);
+      diagnostics.set(file, next.diagnostics);
+      versions.set(file, next.fingerprint);
+      context.result(next.facts);
+    } catch (error) {
+      if (generation !== request) return;
+      facts.delete(file);
+      diagnostics.delete(file);
+      versions.delete(file);
+      failures.set(file, analysisFailure(file, error));
+    }
+    diagnosticsRevision++;
+  }
 
   async function start(selected?: ReadonlySet<string>): Promise<void> {
     const resume = running;
@@ -116,6 +136,7 @@ export function createFactsScheduler(context: FactsSchedulerContext, analyzer?: 
     prune();
     running = true;
     projectDiagnostics = [];
+    diagnosticsRevision++;
     const priority = context.priorityFile();
     const allInputs = context.files();
     scopedFiles = new Set(allInputs.map(input => input.file));
@@ -125,24 +146,8 @@ export function createFactsScheduler(context: FactsSchedulerContext, analyzer?: 
     for (let index = 0; index < inputs.length; index++) {
       if (request !== generation) return;
       const input = inputs[index];
-      try {
-        const next = await analyze(input.file, input.content);
-        if (request !== generation) return;
-        failures.delete(input.file);
-        if (versions.get(input.file) !== next.fingerprint) {
-          facts.set(input.file, next.facts);
-          diagnostics.set(input.file, next.diagnostics);
-          versions.set(input.file, next.fingerprint);
-          context.result(next.facts);
-        }
-      } catch (error) {
-        if (request !== generation) return;
-        facts.delete(input.file);
-        diagnostics.delete(input.file);
-        versions.delete(input.file);
-        failures.set(input.file, analysisFailure(input.file, error));
-      }
-      diagnosticsRevision++;
+      await update(input.file, input.content, request);
+      if (request !== generation) return;
       context.progress(index + 1, inputs.length);
     }
     if (request === generation) {
@@ -159,39 +164,14 @@ export function createFactsScheduler(context: FactsSchedulerContext, analyzer?: 
     const request = ++generation;
     resetWorker();
     running = true;
-    try {
-      const next = await analyze(file, content);
-      if (request !== generation) return;
-      failures.delete(file);
+    await update(file, content, request);
+    if (request !== generation) return;
+    running = false;
+    if (resume) void start();
+    else {
+      refreshProjectRules();
       diagnosticsRevision++;
-      if (versions.get(file) !== next.fingerprint) {
-        facts.set(file, next.facts);
-        diagnostics.set(file, next.diagnostics);
-        versions.set(file, next.fingerprint);
-        context.result(next.facts);
-      }
-      running = false;
-      if (resume) void start();
-      else {
-        refreshProjectRules();
-        diagnosticsRevision++;
-        context.complete(false);
-      }
-    } catch (error) {
-      if (request === generation) {
-        facts.delete(file);
-        diagnostics.delete(file);
-        versions.delete(file);
-        failures.set(file, analysisFailure(file, error));
-        diagnosticsRevision++;
-        running = false;
-        if (resume) void start();
-        else {
-          refreshProjectRules();
-          diagnosticsRevision++;
-          context.complete(false);
-        }
-      }
+      context.complete(false);
     }
   }
 
@@ -205,13 +185,13 @@ export function createFactsScheduler(context: FactsSchedulerContext, analyzer?: 
   }
 
   function clear(): void {
-    cancel();
     facts.clear();
     diagnostics.clear();
     failures.clear();
     versions.clear();
     scopedFiles.clear();
     projectDiagnostics = [];
+    cancel();
   }
 
   return {
@@ -227,8 +207,4 @@ export function createFactsScheduler(context: FactsSchedulerContext, analyzer?: 
     get running() { return running || refreshTimer !== undefined; },
     get diagnosticsRevision() { return diagnosticsRevision; },
   };
-}
-
-function analysisFailure(file: string, error: unknown): RuleDiagnostic {
-  return { file, line: 1, column: 1, severity: "error", ruleId: "ANALYSIS-FAILED", source: "builtin", category: "analysis", message: `内置分析失败：${error instanceof Error ? error.message : String(error)}` };
 }

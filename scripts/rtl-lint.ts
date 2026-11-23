@@ -3,16 +3,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runNodeSyntaxCheck } from "../src/app/node-syntax";
-import { analyzeFileFacts } from "../src/analysis/facts";
-import { runGeneralRules } from "../src/analysis/general-rules";
-import { runGjb10157Rules, runGjb9765Rules } from "../src/analysis/gjb-rules";
+import type { FileFacts } from "../src/analysis/facts";
+import { checkFile, analysisFailure } from "../src/analysis/check-file";
+import type { RuleDiagnostic } from "../src/analysis/general-rules";
+import { lineTotals } from "../src/analysis/statistics";
 import { runProjectRules } from "../src/analysis/project-rules";
-import { ALL_RULE_PREFERENCES, applyRulePreferences } from "../src/analysis/rule-preferences";
-import { emptySyntaxCheckOptions, type SyntaxCheckResult, type SyntaxStub } from "../src/ipc";
-import { parseFile, parseFileDetail, parseXci, scanStructure } from "../src/parser";
-import { verilogEntityStubs, verilogPrimitiveStubs, verilogStub, vhdlPrimitiveStubs, vhdlStub } from "../src/app/syntax-stubs";
+import { emptySyntaxCheckOptions, type SyntaxCheckResult, type SyntaxStub, type VhdlLibraryMapping } from "../src/ipc";
+import { parseFile, parseFileDetail, parseXci } from "../src/parser";
+import { filePathKey } from "../src/file-path";
+import { verilogEntityStubs, verilogPrimitiveStubs, verilogStub, vhdlSyntaxStubs, vhdlStub } from "../src/app/syntax-stubs";
 import { syntaxReportCsv, syntaxReportHtml } from "../src/app/syntax-report";
-import { projectFiles } from "../src/app/project-files";
+import { projectFiles, isGeneratedNetlist } from "../src/app/project-files";
 import { readNodeSource } from "../src/app/node-source";
 
 interface CliOptions {
@@ -29,56 +30,85 @@ interface CliOptions {
   csv?: string;
 }
 
-function main(argv: string[]): number {
+export function main(argv: string[]): number {
   if (argv.includes("--help") || argv.includes("-h")) {
     printHelp();
     return 0;
   }
   const options = parseArgs(argv);
-  const scanned = options.paths.flatMap(collect).sort();
-  const files = projectFiles({ hdl: scanned, xci: scanned.filter(file => file.endsWith(".xci")), con: [] }).hdl;
-  if (!files.length) {
+  const loadIssues = new Map<string, string>();
+  const onIssue = (file: string, error: unknown) => loadIssues.set(file, error instanceof Error ? error.message : String(error));
+  const scanned = [...new Set(options.paths.flatMap(target => collect(target, 0, onIssue)))].sort();
+  const xci = scanned.filter(file => /\.xci$/i.test(file));
+  const candidates = projectFiles({ hdl: scanned.filter(file => !/\.xci$/i.test(file)), xci, con: [] }).hdl;
+  const sources = new Map<string, string>();
+  function load(file: string): string | undefined {
+    if (!sources.has(file) && !loadIssues.has(file)) {
+      try { sources.set(file, readNodeSource(file)); }
+      catch (error) { onIssue(file, error); }
+    }
+    return sources.get(file);
+  }
+  const files: string[] = [];
+  const root = path.resolve(options.root);
+  const resolvedOptions = syntaxOptions(options);
+  const facts: FileFacts[] = [];
+  const builtin: RuleDiagnostic[] = [];
+  for (const file of candidates) {
+    const content = load(file);
+    const generated = isGeneratedNetlist(file, content);
+    if (!options.external || generated) sources.delete(file);
+    if (generated) continue;
+    files.push(file);
+    if (content === undefined) continue;
+    try {
+      const checked = checkFile(file, content);
+      facts.push(checked.facts);
+      for (const diagnostic of checked.diagnostics) builtin.push(diagnostic);
+    } catch (error) { builtin.push(analysisFailure(file, error)); }
+  }
+  if (!files.length && !loadIssues.size) {
     console.error("没有找到 HDL 源码文件。");
     return 2;
   }
-  const root = path.resolve(options.root);
-  const resolvedOptions = syntaxOptions(options);
-  const externalFiles = [...new Set([...files, ...resolvedOptions.vhdlLibraries.map(mapping => mapping.file)])];
-  const external = options.external ? runNodeSyntaxCheck({
-    requestId: 1,
-    root,
-    files: externalFiles,
-    top: options.top,
-    ...buildStubs([...externalFiles, ...scanned.filter(file => /\.xci$/i.test(file))]),
-    options: resolvedOptions,
-  }) : { requestId: 1, diagnostics: [], checkedFiles: 0, backends: [], cancelled: false };
-  const facts = files.map(file => analyzeFileFacts(file, readNodeSource(file)));
-  const builtin = facts.flatMap(fact => runGeneralRules(fact, true));
-  for (const fact of facts) {
-    const diagnostics = fact.language === "verilog" ? runGjb10157Rules(fact) : runGjb9765Rules(fact);
-    for (const diagnostic of diagnostics) builtin.push(diagnostic);
-  }
   for (const diagnostic of runProjectRules(facts)) builtin.push(diagnostic);
-  const diagnostics = applyRulePreferences([...external.diagnostics, ...builtin], ALL_RULE_PREFERENCES);
+  let external: SyntaxCheckResult = { requestId: 1, diagnostics: [], checkedFiles: 0, backends: [], cancelled: false };
+  let preparationFailed = false;
+  if (options.external) {
+    const externalFiles = [...new Set([...files, ...resolvedOptions.vhdlLibraries.map(mapping => mapping.file)])].filter(file => load(file) !== undefined);
+    try {
+      external = runNodeSyntaxCheck({
+        requestId: 1, root, files: externalFiles, top: options.top, options: resolvedOptions,
+        ...buildStubs([...externalFiles, ...xci], load, resolvedOptions.vhdlLibraries),
+      }, file => sources.get(file)!);
+    } catch (error) {
+      external.diagnostics.push({ file: "", line: 1, column: 1, severity: "error", ruleId: "SYSTEM", source: "system", message: `外部检查准备失败：${String(error)}` });
+      preparationFailed = true;
+    }
+  }
+  const issues = Array.from(loadIssues, ([file, reason]) => ({ file, reason }));
+  const context = { options: resolvedOptions, facts, issues, scope: { name: "命令行范围", discoveredHdl: files.length, selectedHdl: files.length } };
+  const diagnostics = external.diagnostics.concat(builtin);
   const result: SyntaxCheckResult = { ...external, diagnostics };
+  for (const { file, reason } of issues) console.error(`${file}: ${reason}`);
   for (const diagnostic of diagnostics) {
     console.log(`${diagnostic.file}:${diagnostic.line}:${diagnostic.column}: [${diagnostic.severity}] ${diagnostic.source} ${diagnostic.ruleId}: ${diagnostic.message}`);
   }
-  const codeLines = facts.reduce((sum, fact) => sum + fact.statistics.codeLines, 0);
-  const commentNumerator = facts.reduce((sum, fact) => sum + fact.statistics.commentOnlyLines + fact.statistics.inlineCommentLines, 0);
-  const commentDenominator = facts.reduce((sum, fact) => sum + fact.statistics.codeLines + fact.statistics.commentOnlyLines + fact.statistics.inlineCommentLines, 0);
-  const ratio = commentDenominator ? Math.round(commentNumerator / commentDenominator * 100) : 0;
-  console.log(`Summary: ${diagnostics.filter(item => item.severity === "error").length} errors, ${diagnostics.filter(item => item.severity === "warning").length} warnings, ${diagnostics.filter(item => item.severity === "info").length} info across ${files.length} file(s); ${codeLines} code lines; comment ratio ${ratio}%.`);
+  const { codeLines, commentPercent } = lineTotals(facts);
+  console.log(`Summary: ${diagnostics.filter(item => item.severity === "error").length} errors, ${diagnostics.filter(item => item.severity === "warning").length} warnings, ${diagnostics.filter(item => item.severity === "info").length} info across ${facts.length} file(s); ${codeLines} code lines; comment ratio ${commentPercent}%.`);
+  if (issues.length || facts.length !== files.length) console.log(`Selected ${files.length} HDL file(s), analyzed ${facts.length}; ${issues.length} load issue(s).`);
+  if (external.omittedDiagnostics) console.log(`另有 ${external.omittedDiagnostics} 条外部诊断已省略。`);
   if (options.html) {
     fs.mkdirSync(path.dirname(path.resolve(options.html)), { recursive: true });
-    fs.writeFileSync(options.html, syntaxReportHtml(root, result, new Date(), { options: resolvedOptions, facts }));
+    fs.writeFileSync(options.html, syntaxReportHtml(root, result, new Date(), context));
     console.log(`HTML report: ${options.html}`);
   }
   if (options.csv) {
     fs.mkdirSync(path.dirname(path.resolve(options.csv)), { recursive: true });
-    fs.writeFileSync(options.csv, syntaxReportCsv(result, { options: resolvedOptions, facts, stale: false }));
+    fs.writeFileSync(options.csv, syntaxReportCsv(result, context));
     console.log(`CSV report: ${options.csv}`);
   }
+  if (issues.length || preparationFailed) return 2;
   return diagnostics.some(item => item.severity === "error") ? 1 : 0;
 }
 
@@ -123,7 +153,16 @@ export function parseArgs(argv: string[]): CliOptions {
 
 const GENERATED_DIR_SUFFIXES = [".runs", ".sim", ".cache", ".hw", ".gen", ".ip_user_files"];
 
-export function collect(target: string, depth = 0): string[] {
+export function collect(target: string, depth = 0, onIssue?: (file: string, error: unknown) => void): string[] {
+  try { return collectEntries(target, depth, onIssue); }
+  catch (error) {
+    if (!onIssue) throw error;
+    onIssue(path.resolve(target), error);
+    return [];
+  }
+}
+
+function collectEntries(target: string, depth: number, onIssue?: (file: string, error: unknown) => void): string[] {
   if (depth >= 64) throw new Error(`目录超过扫描深度上限：${target}`);
   const absolute = path.resolve(target);
   const stat = fs.statSync(absolute);
@@ -132,40 +171,45 @@ export function collect(target: string, depth = 0): string[] {
   for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
     if (entry.name.startsWith(".") || ["node_modules", "target", "dist", "release"].includes(entry.name) || GENERATED_DIR_SUFFIXES.some(suffix => entry.name.endsWith(suffix)) || entry.isSymbolicLink()) continue;
     const child = path.join(absolute, entry.name);
-    if (entry.isDirectory()) files.push(...collect(child, depth + 1));
+    if (entry.isDirectory()) files.push(...collect(child, depth + 1, onIssue));
     else if (entry.isFile() && /\.(?:v|sv|vh|svh|vhd|vhdl|xci)$/i.test(entry.name)) files.push(child);
   }
   return files;
 }
 
-export function buildStubs(files: string[]): { stubs: SyntaxStub[]; vhdlStubs: SyntaxStub[] } {
-  const stubs: SyntaxStub[] = [], vhdlStubs: SyntaxStub[] = [];
-  const occupied = new Set(files.filter(file => /\.(?:v|sv)$/i.test(file))
-    .flatMap(file => scanStructure(readNodeSource(file), file).map(module => module.name)));
+export function buildStubs(files: string[], read: (file: string) => string | undefined = readNodeSource, libraries: VhdlLibraryMapping[] = []): { stubs: SyntaxStub[]; vhdlStubs: SyntaxStub[] } {
+  const stubs: SyntaxStub[] = [], ipVhdlStubs: SyntaxStub[] = [];
+  const modules = files.filter(file => /\.(?:v|sv)$/i.test(file)).flatMap(file => parseFileDetail(read(file) ?? "", file));
+  const occupied = new Set(modules.map(module => module.name));
   for (const file of files.filter(file => /\.xci$/i.test(file))) {
-    const ip = parseXci(readNodeSource(file), file);
+    const content = read(file);
+    if (content === undefined) continue;
+    const ip = parseXci(content, file);
     const base = file.replace(/\.xci$/i, "");
     const dir = path.dirname(file);
     for (const candidate of [`${base}.v`, `${dir}/synth/${ip.name}.v`, `${dir}/sim/${ip.name}.v`, `${base}.veo`]) {
       if (!fs.existsSync(candidate)) continue;
-      const modules = parseFile(readNodeSource(candidate), candidate);
+      const source = read(candidate);
+      if (source === undefined) continue;
+      const modules = parseFile(source, candidate);
       const module = modules.find(item => item.name.toLowerCase() === ip.name.toLowerCase()) ?? modules[0];
       if (module?.ports.length) {
         if (!occupied.has(ip.name)) stubs.push({ name: ip.name, source: verilogStub(ip.name, module.ports, module.parameters ?? []) });
-        vhdlStubs.push({ name: ip.name, source: vhdlStub(ip.name, module.ports, module.parameters ?? []) });
+        ipVhdlStubs.push({ name: ip.name, source: vhdlStub(ip.name, module.ports, module.parameters ?? []) });
       }
       break;
     }
   }
   for (const stub of stubs) occupied.add(stub.name);
-  const entities = files.filter(file => /\.vhdl?$/i.test(file)).flatMap(file => parseFileDetail(readNodeSource(file), file));
+  const libraryByFile = new Map(libraries.map(mapping => [filePathKey(path.resolve(mapping.file)), mapping.library]));
+  const vhdlFiles = files.filter(file => /\.vhdl?$/i.test(file)).map(file => ({
+    file, library: libraryByFile.get(filePathKey(path.resolve(file))) ?? "work", content: read(file) ?? "",
+  }));
+  const entities = vhdlFiles.flatMap(({ file, content }) => parseFileDetail(content, file));
   const entityStubs = verilogEntityStubs(entities, occupied);
   stubs.push(...entityStubs);
   for (const stub of entityStubs) occupied.add(stub.name);
-  const vhdlOccupied = new Set(entities.filter(module => module.vhdl?.entity).map(module => module.name.toLowerCase()));
-  for (const stub of vhdlStubs) vhdlOccupied.add(stub.name.toLowerCase());
-  vhdlStubs.push(...vhdlPrimitiveStubs(entities, vhdlOccupied));
-  const modules = files.filter(file => /\.(?:v|sv)$/i.test(file)).flatMap(file => parseFileDetail(readNodeSource(file), file));
+  const vhdlStubs = vhdlSyntaxStubs(entities, vhdlFiles, ipVhdlStubs);
   stubs.push(...verilogPrimitiveStubs(modules, occupied));
   return { stubs, vhdlStubs };
 }

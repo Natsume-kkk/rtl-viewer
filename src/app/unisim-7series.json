@@ -1,0 +1,4870 @@
+{
+  "BSCANE2": {
+    "verilog": {
+      "parameters": [
+        "DISABLE_JTAG = \"FALSE\"",
+        "integer JTAG_CHAIN = 1"
+      ],
+      "ports": [
+        "output CAPTURE",
+        "output DRCK",
+        "output RESET",
+        "output RUNTEST",
+        "output SEL",
+        "output SHIFT",
+        "output TCK",
+        "output TDI",
+        "output TMS",
+        "output UPDATE",
+        "input TDO"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DISABLE_JTAG : string := \"FALSE\"",
+        "JTAG_CHAIN : integer := 1"
+      ],
+      "ports": [
+        "CAPTURE : out std_ulogic := 'H'",
+        "DRCK : out std_ulogic := 'H'",
+        "RESET : out std_ulogic := 'H'",
+        "RUNTEST : out std_ulogic := 'L'",
+        "SEL : out std_ulogic := 'L'",
+        "SHIFT : out std_ulogic := 'L'",
+        "TCK : out std_ulogic := 'L'",
+        "TDI : out std_ulogic := 'L'",
+        "TMS : out std_ulogic := 'L'",
+        "UPDATE : out std_ulogic := 'L'",
+        "TDO : in std_ulogic := 'X'"
+      ]
+    }
+  },
+  "BUFG": {
+    "verilog": {
+      "parameters": [],
+      "ports": [
+        "output O",
+        "input I"
+      ]
+    },
+    "vhdl": {
+      "generics": [],
+      "ports": [
+        "O : out std_ulogic",
+        "I : in std_ulogic"
+      ]
+    }
+  },
+  "BUFGCE": {
+    "verilog": {
+      "parameters": [
+        "CE_TYPE = \"SYNC\"",
+        "[0:0] IS_CE_INVERTED = 1'b0",
+        "[0:0] IS_I_INVERTED = 1'b0",
+        "SIM_DEVICE = \"ULTRASCALE\"",
+        "STARTUP_SYNC = \"FALSE\""
+      ],
+      "ports": [
+        "output O",
+        "input CE",
+        "input I"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CE_TYPE : string := \"SYNC\"",
+        "IS_CE_INVERTED : bit := '0'",
+        "IS_I_INVERTED : bit := '0'",
+        "SIM_DEVICE : string := \"ULTRASCALE\"",
+        "STARTUP_SYNC : string := \"FALSE\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "CE : in std_ulogic",
+        "I : in std_ulogic"
+      ]
+    }
+  },
+  "BUFGCE_1": {
+    "verilog": {
+      "parameters": [],
+      "ports": [
+        "output O",
+        "input CE",
+        "input I"
+      ]
+    },
+    "vhdl": {
+      "generics": [],
+      "ports": [
+        "O : out STD_ULOGIC",
+        "CE: in STD_ULOGIC",
+        "I : in STD_ULOGIC"
+      ]
+    }
+  },
+  "BUFGCTRL": {
+    "verilog": {
+      "parameters": [
+        "CE_TYPE_CE0 = \"SYNC\"",
+        "CE_TYPE_CE1 = \"SYNC\"",
+        "integer INIT_OUT = 0",
+        "[0:0] IS_CE0_INVERTED = 1'b0",
+        "[0:0] IS_CE1_INVERTED = 1'b0",
+        "[0:0] IS_I0_INVERTED = 1'b0",
+        "[0:0] IS_I1_INVERTED = 1'b0",
+        "[0:0] IS_IGNORE0_INVERTED = 1'b0",
+        "[0:0] IS_IGNORE1_INVERTED = 1'b0",
+        "[0:0] IS_S0_INVERTED = 1'b0",
+        "[0:0] IS_S1_INVERTED = 1'b0",
+        "PRESELECT_I0 = \"FALSE\"",
+        "PRESELECT_I1 = \"FALSE\"",
+        "SIM_DEVICE = \"ULTRASCALE\"",
+        "STARTUP_SYNC = \"FALSE\""
+      ],
+      "ports": [
+        "output O",
+        "input CE0",
+        "input CE1",
+        "input I0",
+        "input I1",
+        "input IGNORE0",
+        "input IGNORE1",
+        "input S0",
+        "input S1"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CE_TYPE_CE0 : string := \"SYNC\"",
+        "CE_TYPE_CE1 : string := \"SYNC\"",
+        "INIT_OUT : integer := 0",
+        "IS_CE0_INVERTED : bit := '0'",
+        "IS_CE1_INVERTED : bit := '0'",
+        "IS_I0_INVERTED : bit := '0'",
+        "IS_I1_INVERTED : bit := '0'",
+        "IS_IGNORE0_INVERTED : bit := '0'",
+        "IS_IGNORE1_INVERTED : bit := '0'",
+        "IS_S0_INVERTED : bit := '0'",
+        "IS_S1_INVERTED : bit := '0'",
+        "PRESELECT_I0 : boolean := FALSE",
+        "PRESELECT_I1 : boolean := FALSE",
+        "SIM_DEVICE : string := \"ULTRASCALE\"",
+        "STARTUP_SYNC : string := \"FALSE\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "CE0 : in std_ulogic",
+        "CE1 : in std_ulogic",
+        "I0 : in std_ulogic",
+        "I1 : in std_ulogic",
+        "IGNORE0 : in std_ulogic",
+        "IGNORE1 : in std_ulogic",
+        "S0 : in std_ulogic",
+        "S1 : in std_ulogic"
+      ]
+    }
+  },
+  "BUFGMUX": {
+    "verilog": {
+      "parameters": [
+        "CLK_SEL_TYPE = \"SYNC\""
+      ],
+      "ports": [
+        "output O",
+        "input I0",
+        "input I1",
+        "input S"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CLK_SEL_TYPE : string := \"SYNC\""
+      ],
+      "ports": [
+        "O : out std_ulogic := '0'",
+        "I0 : in std_ulogic := '0'",
+        "I1 : in std_ulogic := '0'",
+        "S : in std_ulogic := '0'"
+      ]
+    }
+  },
+  "BUFGMUX_1": {
+    "verilog": {
+      "parameters": [
+        "CLK_SEL_TYPE = \"SYNC\""
+      ],
+      "ports": [
+        "output O",
+        "input I0",
+        "input I1",
+        "input S"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CLK_SEL_TYPE : string := \"SYNC\""
+      ],
+      "ports": [
+        "O : out std_ulogic := '1'",
+        "I0 : in std_ulogic := '0'",
+        "I1 : in std_ulogic := '0'",
+        "S : in std_ulogic := '0'"
+      ]
+    }
+  },
+  "BUFGMUX_CTRL": {
+    "verilog": {
+      "parameters": [],
+      "ports": [
+        "output O",
+        "input I0",
+        "input I1",
+        "input S"
+      ]
+    },
+    "vhdl": {
+      "generics": [],
+      "ports": [
+        "O : out std_ulogic",
+        "I0 : in std_ulogic",
+        "I1 : in std_ulogic",
+        "S : in std_ulogic"
+      ]
+    }
+  },
+  "BUFH": {
+    "verilog": {
+      "parameters": [],
+      "ports": [
+        "output O",
+        "input I"
+      ]
+    },
+    "vhdl": {
+      "generics": [],
+      "ports": [
+        "O : out std_ulogic",
+        "I : in std_ulogic"
+      ]
+    }
+  },
+  "BUFHCE": {
+    "verilog": {
+      "parameters": [
+        "CE_TYPE = \"SYNC\"",
+        "integer INIT_OUT = 0",
+        "[0:0] IS_CE_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output O",
+        "input CE",
+        "input I"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CE_TYPE : string := \"SYNC\"",
+        "INIT_OUT : integer := 0",
+        "IS_CE_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "CE : in std_ulogic",
+        "I : in std_ulogic"
+      ]
+    }
+  },
+  "BUFIO": {
+    "verilog": {
+      "parameters": [],
+      "ports": [
+        "output O",
+        "input I"
+      ]
+    },
+    "vhdl": {
+      "generics": [],
+      "ports": [
+        "O : out std_ulogic",
+        "I : in std_ulogic"
+      ]
+    }
+  },
+  "BUFMR": {
+    "verilog": {
+      "parameters": [],
+      "ports": [
+        "output O",
+        "input I"
+      ]
+    },
+    "vhdl": {
+      "generics": [],
+      "ports": [
+        "O : out std_ulogic",
+        "I : in std_ulogic"
+      ]
+    }
+  },
+  "BUFMRCE": {
+    "verilog": {
+      "parameters": [
+        "CE_TYPE = \"SYNC\"",
+        "integer INIT_OUT = 0",
+        "[0:0] IS_CE_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output O",
+        "input CE",
+        "input I"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CE_TYPE : string := \"SYNC\"",
+        "INIT_OUT : integer := 0",
+        "IS_CE_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "CE : in std_ulogic",
+        "I : in std_ulogic"
+      ]
+    }
+  },
+  "BUFR": {
+    "verilog": {
+      "parameters": [
+        "BUFR_DIVIDE = \"BYPASS\"",
+        "SIM_DEVICE = \"7SERIES\""
+      ],
+      "ports": [
+        "output O",
+        "input CE",
+        "input CLR",
+        "input I"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "BUFR_DIVIDE : string := \"BYPASS\"",
+        "SIM_DEVICE : string := \"7SERIES\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "CE : in std_ulogic",
+        "CLR : in std_ulogic",
+        "I : in std_ulogic"
+      ]
+    }
+  },
+  "CAPTUREE2": {
+    "verilog": {
+      "parameters": [
+        "ONESHOT = \"TRUE\""
+      ],
+      "ports": [
+        "input CAP",
+        "input CLK"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "ONESHOT : string := \"TRUE\""
+      ],
+      "ports": [
+        "CAP : in std_ulogic",
+        "CLK : in std_ulogic"
+      ]
+    }
+  },
+  "CARRY4": {
+    "verilog": {
+      "parameters": [],
+      "ports": [
+        "output [3:0] CO",
+        "output [3:0] O",
+        "input CI",
+        "input CYINIT",
+        "input [3:0] DI",
+        "input [3:0] S"
+      ]
+    },
+    "vhdl": {
+      "generics": [],
+      "ports": [
+        "CO : out std_logic_vector(3 downto 0)",
+        "O : out std_logic_vector(3 downto 0)",
+        "CI : in std_ulogic",
+        "CYINIT : in std_ulogic",
+        "DI : in std_logic_vector(3 downto 0)",
+        "S : in std_logic_vector(3 downto 0)"
+      ]
+    }
+  },
+  "CFGLUT5": {
+    "verilog": {
+      "parameters": [
+        "[31:0] INIT = 32'h00000000",
+        "[0:0] IS_CLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output CDO",
+        "output O5",
+        "output O6",
+        "input CDI",
+        "input CE",
+        "input CLK",
+        "input I0",
+        "input I1",
+        "input I2",
+        "input I3",
+        "input I4"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector := X\"00000000\"",
+        "IS_CLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "CDO : out STD_ULOGIC",
+        "O5 : out STD_ULOGIC",
+        "O6 : out STD_ULOGIC",
+        "CDI : in STD_ULOGIC",
+        "CE : in STD_ULOGIC",
+        "CLK : in STD_ULOGIC",
+        "I0 : in STD_ULOGIC",
+        "I1 : in STD_ULOGIC",
+        "I2 : in STD_ULOGIC",
+        "I3 : in STD_ULOGIC",
+        "I4 : in STD_ULOGIC"
+      ]
+    }
+  },
+  "DCIRESET": {
+    "verilog": {
+      "parameters": [],
+      "ports": [
+        "output LOCKED",
+        "input RST"
+      ]
+    },
+    "vhdl": {
+      "generics": [],
+      "ports": [
+        "LOCKED : out std_ulogic",
+        "RST : in std_ulogic"
+      ]
+    }
+  },
+  "DNA_PORT": {
+    "verilog": {
+      "parameters": [
+        "[56:0] SIM_DNA_VALUE = 57'h0"
+      ],
+      "ports": [
+        "output DOUT",
+        "input CLK",
+        "input DIN",
+        "input READ",
+        "input SHIFT"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "SIM_DNA_VALUE : bit_vector := X\"000000000000000\""
+      ],
+      "ports": [
+        "DOUT : out std_ulogic",
+        "CLK : in std_ulogic",
+        "DIN : in std_ulogic",
+        "READ : in std_ulogic",
+        "SHIFT : in std_ulogic"
+      ]
+    }
+  },
+  "DSP48E1": {
+    "verilog": {
+      "parameters": [
+        "integer ACASCREG = 1",
+        "integer ADREG = 1",
+        "integer ALUMODEREG = 1",
+        "integer AREG = 1",
+        "AUTORESET_PATDET = \"NO_RESET\"",
+        "A_INPUT = \"DIRECT\"",
+        "integer BCASCREG = 1",
+        "integer BREG = 1",
+        "B_INPUT = \"DIRECT\"",
+        "integer CARRYINREG = 1",
+        "integer CARRYINSELREG = 1",
+        "integer CREG = 1",
+        "integer DREG = 1",
+        "integer INMODEREG = 1",
+        "[3:0] IS_ALUMODE_INVERTED = 4'b0000",
+        "[0:0] IS_CARRYIN_INVERTED = 1'b0",
+        "[0:0] IS_CLK_INVERTED = 1'b0",
+        "[4:0] IS_INMODE_INVERTED = 5'b00000",
+        "[6:0] IS_OPMODE_INVERTED = 7'b0000000",
+        "[47:0] MASK = 48'h3FFFFFFFFFFF",
+        "integer MREG = 1",
+        "integer OPMODEREG = 1",
+        "[47:0] PATTERN = 48'h000000000000",
+        "integer PREG = 1",
+        "SEL_MASK = \"MASK\"",
+        "SEL_PATTERN = \"PATTERN\"",
+        "USE_DPORT = \"FALSE\"",
+        "USE_MULT = \"MULTIPLY\"",
+        "USE_PATTERN_DETECT = \"NO_PATDET\"",
+        "USE_SIMD = \"ONE48\""
+      ],
+      "ports": [
+        "output [29:0] ACOUT",
+        "output [17:0] BCOUT",
+        "output CARRYCASCOUT",
+        "output [3:0] CARRYOUT",
+        "output MULTSIGNOUT",
+        "output OVERFLOW",
+        "output [47:0] P",
+        "output PATTERNBDETECT",
+        "output PATTERNDETECT",
+        "output [47:0] PCOUT",
+        "output UNDERFLOW",
+        "input [29:0] A",
+        "input [29:0] ACIN",
+        "input [3:0] ALUMODE",
+        "input [17:0] B",
+        "input [17:0] BCIN",
+        "input [47:0] C",
+        "input CARRYCASCIN",
+        "input CARRYIN",
+        "input [2:0] CARRYINSEL",
+        "input CEA1",
+        "input CEA2",
+        "input CEAD",
+        "input CEALUMODE",
+        "input CEB1",
+        "input CEB2",
+        "input CEC",
+        "input CECARRYIN",
+        "input CECTRL",
+        "input CED",
+        "input CEINMODE",
+        "input CEM",
+        "input CEP",
+        "input CLK",
+        "input [24:0] D",
+        "input [4:0] INMODE",
+        "input MULTSIGNIN",
+        "input [6:0] OPMODE",
+        "input [47:0] PCIN",
+        "input RSTA",
+        "input RSTALLCARRYIN",
+        "input RSTALUMODE",
+        "input RSTB",
+        "input RSTC",
+        "input RSTCTRL",
+        "input RSTD",
+        "input RSTINMODE",
+        "input RSTM",
+        "input RSTP"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "ACASCREG : integer := 1",
+        "ADREG : integer := 1",
+        "ALUMODEREG : integer := 1",
+        "AREG : integer := 1",
+        "AUTORESET_PATDET : string := \"NO_RESET\"",
+        "A_INPUT : string := \"DIRECT\"",
+        "BCASCREG : integer := 1",
+        "BREG : integer := 1",
+        "B_INPUT : string := \"DIRECT\"",
+        "CARRYINREG : integer := 1",
+        "CARRYINSELREG : integer := 1",
+        "CREG : integer := 1",
+        "DREG : integer := 1",
+        "INMODEREG : integer := 1",
+        "IS_ALUMODE_INVERTED : std_logic_vector (3 downto 0) := \"0000\"",
+        "IS_CARRYIN_INVERTED : bit := '0'",
+        "IS_CLK_INVERTED : bit := '0'",
+        "IS_INMODE_INVERTED : std_logic_vector (4 downto 0) := \"00000\"",
+        "IS_OPMODE_INVERTED : std_logic_vector (6 downto 0) := \"0000000\"",
+        "MASK : bit_vector := X\"3FFFFFFFFFFF\"",
+        "MREG : integer := 1",
+        "OPMODEREG : integer := 1",
+        "PATTERN : bit_vector := X\"000000000000\"",
+        "PREG : integer := 1",
+        "SEL_MASK : string := \"MASK\"",
+        "SEL_PATTERN : string := \"PATTERN\"",
+        "USE_DPORT : boolean := FALSE",
+        "USE_MULT : string := \"MULTIPLY\"",
+        "USE_PATTERN_DETECT : string := \"NO_PATDET\"",
+        "USE_SIMD : string := \"ONE48\""
+      ],
+      "ports": [
+        "ACOUT : out std_logic_vector(29 downto 0)",
+        "BCOUT : out std_logic_vector(17 downto 0)",
+        "CARRYCASCOUT : out std_ulogic",
+        "CARRYOUT : out std_logic_vector(3 downto 0)",
+        "MULTSIGNOUT : out std_ulogic",
+        "OVERFLOW : out std_ulogic",
+        "P : out std_logic_vector(47 downto 0)",
+        "PATTERNBDETECT : out std_ulogic",
+        "PATTERNDETECT : out std_ulogic",
+        "PCOUT : out std_logic_vector(47 downto 0)",
+        "UNDERFLOW : out std_ulogic",
+        "A : in std_logic_vector(29 downto 0)",
+        "ACIN : in std_logic_vector(29 downto 0)",
+        "ALUMODE : in std_logic_vector(3 downto 0)",
+        "B : in std_logic_vector(17 downto 0)",
+        "BCIN : in std_logic_vector(17 downto 0)",
+        "C : in std_logic_vector(47 downto 0)",
+        "CARRYCASCIN : in std_ulogic",
+        "CARRYIN : in std_ulogic",
+        "CARRYINSEL : in std_logic_vector(2 downto 0)",
+        "CEA1 : in std_ulogic",
+        "CEA2 : in std_ulogic",
+        "CEAD : in std_ulogic",
+        "CEALUMODE : in std_ulogic",
+        "CEB1 : in std_ulogic",
+        "CEB2 : in std_ulogic",
+        "CEC : in std_ulogic",
+        "CECARRYIN : in std_ulogic",
+        "CECTRL : in std_ulogic",
+        "CED : in std_ulogic",
+        "CEINMODE : in std_ulogic",
+        "CEM : in std_ulogic",
+        "CEP : in std_ulogic",
+        "CLK : in std_ulogic",
+        "D : in std_logic_vector(24 downto 0)",
+        "INMODE : in std_logic_vector(4 downto 0)",
+        "MULTSIGNIN : in std_ulogic",
+        "OPMODE : in std_logic_vector(6 downto 0)",
+        "PCIN : in std_logic_vector(47 downto 0)",
+        "RSTA : in std_ulogic",
+        "RSTALLCARRYIN : in std_ulogic",
+        "RSTALUMODE : in std_ulogic",
+        "RSTB : in std_ulogic",
+        "RSTC : in std_ulogic",
+        "RSTCTRL : in std_ulogic",
+        "RSTD : in std_ulogic",
+        "RSTINMODE : in std_ulogic",
+        "RSTM : in std_ulogic",
+        "RSTP : in std_ulogic"
+      ]
+    }
+  },
+  "EFUSE_USR": {
+    "verilog": {
+      "parameters": [
+        "[31:0] SIM_EFUSE_VALUE = 32'h00000000"
+      ],
+      "ports": [
+        "output [31:0] EFUSEUSR"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "SIM_EFUSE_VALUE : bit_vector := X\"00000000\""
+      ],
+      "ports": [
+        "EFUSEUSR : out std_logic_vector(31 downto 0)"
+      ]
+    }
+  },
+  "FDCE": {
+    "verilog": {
+      "parameters": [
+        "[0:0] INIT = 1'b0",
+        "[0:0] IS_CLR_INVERTED = 1'b0",
+        "[0:0] IS_C_INVERTED = 1'b0",
+        "[0:0] IS_D_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output Q",
+        "input C",
+        "input CE",
+        "input CLR",
+        "input D"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit := '0'",
+        "IS_CLR_INVERTED : bit := '0'",
+        "IS_C_INVERTED : bit := '0'",
+        "IS_D_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "Q : out std_ulogic := TO_X01(INIT)",
+        "C : in std_ulogic",
+        "CE : in std_ulogic",
+        "CLR : in std_ulogic",
+        "D : in std_ulogic"
+      ]
+    }
+  },
+  "FDPE": {
+    "verilog": {
+      "parameters": [
+        "[0:0] INIT = 1'b1",
+        "[0:0] IS_C_INVERTED = 1'b0",
+        "[0:0] IS_D_INVERTED = 1'b0",
+        "[0:0] IS_PRE_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output Q",
+        "input C",
+        "input CE",
+        "input D",
+        "input PRE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit := '1'",
+        "IS_C_INVERTED : bit := '0'",
+        "IS_D_INVERTED : bit := '0'",
+        "IS_PRE_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "Q : out std_ulogic := TO_X01(INIT)",
+        "C : in std_ulogic",
+        "CE : in std_ulogic",
+        "D : in std_ulogic",
+        "PRE : in std_ulogic"
+      ]
+    }
+  },
+  "FDRE": {
+    "verilog": {
+      "parameters": [
+        "[0:0] INIT = 1'b0",
+        "[0:0] IS_C_INVERTED = 1'b0",
+        "[0:0] IS_D_INVERTED = 1'b0",
+        "[0:0] IS_R_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output Q",
+        "input C",
+        "input CE",
+        "input D",
+        "input R"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit := '0'",
+        "IS_C_INVERTED : bit := '0'",
+        "IS_D_INVERTED : bit := '0'",
+        "IS_R_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "Q : out std_ulogic := TO_X01(INIT)",
+        "C : in std_ulogic",
+        "CE : in std_ulogic",
+        "D : in std_ulogic",
+        "R : in std_ulogic"
+      ]
+    }
+  },
+  "FDSE": {
+    "verilog": {
+      "parameters": [
+        "[0:0] INIT = 1'b1",
+        "[0:0] IS_C_INVERTED = 1'b0",
+        "[0:0] IS_D_INVERTED = 1'b0",
+        "[0:0] IS_S_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output Q",
+        "input C",
+        "input CE",
+        "input D",
+        "input S"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit := '1'",
+        "IS_C_INVERTED : bit := '0'",
+        "IS_D_INVERTED : bit := '0'",
+        "IS_S_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "Q : out std_ulogic := TO_X01(INIT)",
+        "C : in std_ulogic",
+        "CE : in std_ulogic",
+        "D : in std_ulogic",
+        "S : in std_ulogic"
+      ]
+    }
+  },
+  "FIFO18E1": {
+    "verilog": {
+      "parameters": [
+        "ALMOST_EMPTY_OFFSET = 13'h0080",
+        "ALMOST_FULL_OFFSET = 13'h0080",
+        "integer DATA_WIDTH = 4",
+        "integer DO_REG = 1",
+        "EN_SYN = \"FALSE\"",
+        "FIFO_MODE = \"FIFO18\"",
+        "FIRST_WORD_FALL_THROUGH = \"FALSE\"",
+        "INIT = 36'h0",
+        "IS_RDCLK_INVERTED = 1'b0",
+        "IS_RDEN_INVERTED = 1'b0",
+        "IS_RSTREG_INVERTED = 1'b0",
+        "IS_RST_INVERTED = 1'b0",
+        "IS_WRCLK_INVERTED = 1'b0",
+        "IS_WREN_INVERTED = 1'b0",
+        "SIM_DEVICE = \"7SERIES\"",
+        "SRVAL = 36'h0"
+      ],
+      "ports": [
+        "output ALMOSTEMPTY",
+        "output ALMOSTFULL",
+        "output [31:0] DO",
+        "output [3:0] DOP",
+        "output EMPTY",
+        "output FULL",
+        "output [11:0] RDCOUNT",
+        "output RDERR",
+        "output [11:0] WRCOUNT",
+        "output WRERR",
+        "input [31:0] DI",
+        "input [3:0] DIP",
+        "input RDCLK",
+        "input RDEN",
+        "input REGCE",
+        "input RST",
+        "input RSTREG",
+        "input WRCLK",
+        "input WREN"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "ALMOST_EMPTY_OFFSET : bit_vector := X\"0080\"",
+        "ALMOST_FULL_OFFSET : bit_vector := X\"0080\"",
+        "DATA_WIDTH : integer := 4",
+        "DO_REG : integer := 1",
+        "EN_SYN : boolean := FALSE",
+        "FIFO_MODE : string := \"FIFO18\"",
+        "FIRST_WORD_FALL_THROUGH : boolean := FALSE",
+        "INIT : bit_vector := X\"000000000\"",
+        "IS_RDCLK_INVERTED : bit := '0'",
+        "IS_RDEN_INVERTED : bit := '0'",
+        "IS_RSTREG_INVERTED : bit := '0'",
+        "IS_RST_INVERTED : bit := '0'",
+        "IS_WRCLK_INVERTED : bit := '0'",
+        "IS_WREN_INVERTED : bit := '0'",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "SRVAL : bit_vector := X\"000000000\""
+      ],
+      "ports": [
+        "ALMOSTEMPTY : out std_ulogic",
+        "ALMOSTFULL : out std_ulogic",
+        "DO : out std_logic_vector (31 downto 0)",
+        "DOP : out std_logic_vector (3 downto 0)",
+        "EMPTY : out std_ulogic",
+        "FULL : out std_ulogic",
+        "RDCOUNT : out std_logic_vector (11 downto 0)",
+        "RDERR : out std_ulogic",
+        "WRCOUNT : out std_logic_vector (11 downto 0)",
+        "WRERR : out std_ulogic",
+        "DI : in std_logic_vector (31 downto 0)",
+        "DIP : in std_logic_vector (3 downto 0)",
+        "RDCLK : in std_ulogic",
+        "RDEN : in std_ulogic",
+        "REGCE : in std_ulogic",
+        "RST : in std_ulogic",
+        "RSTREG : in std_ulogic",
+        "WRCLK : in std_ulogic",
+        "WREN : in std_ulogic"
+      ]
+    }
+  },
+  "FIFO36E1": {
+    "verilog": {
+      "parameters": [
+        "ALMOST_EMPTY_OFFSET = 13'h0080",
+        "ALMOST_FULL_OFFSET = 13'h0080",
+        "integer DATA_WIDTH = 4",
+        "integer DO_REG = 1",
+        "EN_ECC_READ = \"FALSE\"",
+        "EN_ECC_WRITE = \"FALSE\"",
+        "EN_SYN = \"FALSE\"",
+        "FIFO_MODE = \"FIFO36\"",
+        "FIRST_WORD_FALL_THROUGH = \"FALSE\"",
+        "INIT = 72'h0",
+        "IS_RDCLK_INVERTED = 1'b0",
+        "IS_RDEN_INVERTED = 1'b0",
+        "IS_RSTREG_INVERTED = 1'b0",
+        "IS_RST_INVERTED = 1'b0",
+        "IS_WRCLK_INVERTED = 1'b0",
+        "IS_WREN_INVERTED = 1'b0",
+        "SIM_DEVICE = \"7SERIES\"",
+        "SRVAL = 72'h0"
+      ],
+      "ports": [
+        "output ALMOSTEMPTY",
+        "output ALMOSTFULL",
+        "output DBITERR",
+        "output [63:0] DO",
+        "output [7:0] DOP",
+        "output [7:0] ECCPARITY",
+        "output EMPTY",
+        "output FULL",
+        "output [12:0] RDCOUNT",
+        "output RDERR",
+        "output SBITERR",
+        "output [12:0] WRCOUNT",
+        "output WRERR",
+        "input [63:0] DI",
+        "input [7:0] DIP",
+        "input INJECTDBITERR",
+        "input INJECTSBITERR",
+        "input RDCLK",
+        "input RDEN",
+        "input REGCE",
+        "input RST",
+        "input RSTREG",
+        "input WRCLK",
+        "input WREN"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "ALMOST_EMPTY_OFFSET : bit_vector := X\"0080\"",
+        "ALMOST_FULL_OFFSET : bit_vector := X\"0080\"",
+        "DATA_WIDTH : integer := 4",
+        "DO_REG : integer := 1",
+        "EN_ECC_READ : boolean := FALSE",
+        "EN_ECC_WRITE : boolean := FALSE",
+        "EN_SYN : boolean := FALSE",
+        "FIFO_MODE : string := \"FIFO36\"",
+        "FIRST_WORD_FALL_THROUGH : boolean := FALSE",
+        "INIT : bit_vector := X\"000000000000000000\"",
+        "IS_RDCLK_INVERTED : bit := '0'",
+        "IS_RDEN_INVERTED : bit := '0'",
+        "IS_RSTREG_INVERTED : bit := '0'",
+        "IS_RST_INVERTED : bit := '0'",
+        "IS_WRCLK_INVERTED : bit := '0'",
+        "IS_WREN_INVERTED : bit := '0'",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "SRVAL : bit_vector := X\"000000000000000000\""
+      ],
+      "ports": [
+        "ALMOSTEMPTY : out std_ulogic",
+        "ALMOSTFULL : out std_ulogic",
+        "DBITERR : out std_ulogic",
+        "DO : out std_logic_vector (63 downto 0)",
+        "DOP : out std_logic_vector (7 downto 0)",
+        "ECCPARITY : out std_logic_vector (7 downto 0)",
+        "EMPTY : out std_ulogic",
+        "FULL : out std_ulogic",
+        "RDCOUNT : out std_logic_vector (12 downto 0)",
+        "RDERR : out std_ulogic",
+        "SBITERR : out std_ulogic",
+        "WRCOUNT : out std_logic_vector (12 downto 0)",
+        "WRERR : out std_ulogic",
+        "DI : in std_logic_vector (63 downto 0)",
+        "DIP : in std_logic_vector (7 downto 0)",
+        "INJECTDBITERR : in std_ulogic",
+        "INJECTSBITERR : in std_ulogic",
+        "RDCLK : in std_ulogic",
+        "RDEN : in std_ulogic",
+        "REGCE : in std_ulogic",
+        "RST : in std_ulogic",
+        "RSTREG : in std_ulogic",
+        "WRCLK : in std_ulogic",
+        "WREN : in std_ulogic"
+      ]
+    }
+  },
+  "FRAME_ECCE2": {
+    "verilog": {
+      "parameters": [
+        "FARSRC = \"EFAR\"",
+        "FRAME_RBT_IN_FILENAME = \"NONE\""
+      ],
+      "ports": [
+        "output CRCERROR",
+        "output ECCERROR",
+        "output ECCERRORSINGLE",
+        "output [25:0] FAR",
+        "output [4:0] SYNBIT",
+        "output [12:0] SYNDROME",
+        "output SYNDROMEVALID",
+        "output [6:0] SYNWORD"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "FARSRC : string:= \"EFAR\"",
+        "FRAME_RBT_IN_FILENAME : string := \"NONE\""
+      ],
+      "ports": [
+        "CRCERROR : out std_ulogic",
+        "ECCERROR : out std_ulogic",
+        "ECCERRORSINGLE : out std_ulogic",
+        "FAR : out std_logic_vector(25 downto 0)",
+        "SYNBIT : out std_logic_vector(4 downto 0)",
+        "SYNDROME : out std_logic_vector(12 downto 0)",
+        "SYNDROMEVALID : out std_ulogic",
+        "SYNWORD : out std_logic_vector(6 downto 0)"
+      ]
+    }
+  },
+  "IBUF": {
+    "verilog": {
+      "parameters": [
+        "CAPACITANCE = \"DONT_CARE\"",
+        "IBUF_DELAY_VALUE = \"0\"",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IFD_DELAY_VALUE = \"AUTO\"",
+        "IOSTANDARD = \"DEFAULT\""
+      ],
+      "ports": [
+        "output O",
+        "input I"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CAPACITANCE : string := \"DONT_CARE\"",
+        "IBUF_DELAY_VALUE : string := \"0\"",
+        "IBUF_LOW_PWR : boolean := TRUE",
+        "IFD_DELAY_VALUE : string := \"AUTO\"",
+        "IOSTANDARD : string := \"DEFAULT\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "I : in std_ulogic"
+      ]
+    }
+  },
+  "IBUF_IBUFDISABLE": {
+    "verilog": {
+      "parameters": [
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SIM_DEVICE = \"7SERIES\"",
+        "USE_IBUFDISABLE = \"TRUE\""
+      ],
+      "ports": [
+        "output O",
+        "input I",
+        "input IBUFDISABLE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "IBUF_LOW_PWR : string := \"TRUE\"",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "USE_IBUFDISABLE : string := \"TRUE\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "I : in std_ulogic",
+        "IBUFDISABLE : in std_ulogic"
+      ]
+    }
+  },
+  "IBUF_INTERMDISABLE": {
+    "verilog": {
+      "parameters": [
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SIM_DEVICE = \"7SERIES\"",
+        "USE_IBUFDISABLE = \"TRUE\""
+      ],
+      "ports": [
+        "output O",
+        "input I",
+        "input IBUFDISABLE",
+        "input INTERMDISABLE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "IBUF_LOW_PWR : string := \"TRUE\"",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "USE_IBUFDISABLE : string := \"TRUE\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "I : in std_ulogic",
+        "IBUFDISABLE : in std_ulogic",
+        "INTERMDISABLE : in std_ulogic"
+      ]
+    }
+  },
+  "IBUFDS": {
+    "verilog": {
+      "parameters": [
+        "CAPACITANCE = \"DONT_CARE\"",
+        "DIFF_TERM = \"FALSE\"",
+        "DQS_BIAS = \"FALSE\"",
+        "IBUF_DELAY_VALUE = \"0\"",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IFD_DELAY_VALUE = \"AUTO\"",
+        "IOSTANDARD = \"DEFAULT\""
+      ],
+      "ports": [
+        "output O",
+        "input I",
+        "input IB"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CAPACITANCE : string := \"DONT_CARE\"",
+        "DIFF_TERM : boolean := FALSE",
+        "DQS_BIAS : string := \"FALSE\"",
+        "IBUF_DELAY_VALUE : string := \"0\"",
+        "IBUF_LOW_PWR : boolean := TRUE",
+        "IFD_DELAY_VALUE : string := \"AUTO\"",
+        "IOSTANDARD : string := \"DEFAULT\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "I : in std_ulogic",
+        "IB : in std_ulogic"
+      ]
+    }
+  },
+  "IBUFDS_DIFF_OUT": {
+    "verilog": {
+      "parameters": [
+        "DIFF_TERM = \"FALSE\"",
+        "DQS_BIAS = \"FALSE\"",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\""
+      ],
+      "ports": [
+        "output O",
+        "output OB",
+        "input I",
+        "input IB"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DIFF_TERM : boolean := FALSE",
+        "DQS_BIAS : string := \"FALSE\"",
+        "IBUF_LOW_PWR : boolean := TRUE",
+        "IOSTANDARD : string := \"DEFAULT\""
+      ],
+      "ports": [
+        "O : out STD_ULOGIC",
+        "OB : out STD_ULOGIC",
+        "I : in STD_ULOGIC",
+        "IB : in STD_ULOGIC"
+      ]
+    }
+  },
+  "IBUFDS_DIFF_OUT_IBUFDISABLE": {
+    "verilog": {
+      "parameters": [
+        "DIFF_TERM = \"FALSE\"",
+        "DQS_BIAS = \"FALSE\"",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SIM_DEVICE = \"7SERIES\"",
+        "USE_IBUFDISABLE = \"TRUE\""
+      ],
+      "ports": [
+        "output O",
+        "output OB",
+        "input I",
+        "input IB",
+        "input IBUFDISABLE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DIFF_TERM : string := \"FALSE\"",
+        "DQS_BIAS : string := \"FALSE\"",
+        "IBUF_LOW_PWR : string := \"TRUE\"",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "USE_IBUFDISABLE : string := \"TRUE\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "OB : out std_ulogic",
+        "I : in std_ulogic",
+        "IB : in std_ulogic",
+        "IBUFDISABLE : in std_ulogic"
+      ]
+    }
+  },
+  "IBUFDS_DIFF_OUT_INTERMDISABLE": {
+    "verilog": {
+      "parameters": [
+        "DIFF_TERM = \"FALSE\"",
+        "DQS_BIAS = \"FALSE\"",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SIM_DEVICE = \"7SERIES\"",
+        "USE_IBUFDISABLE = \"TRUE\""
+      ],
+      "ports": [
+        "output O",
+        "output OB",
+        "input I",
+        "input IB",
+        "input IBUFDISABLE",
+        "input INTERMDISABLE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DIFF_TERM : string := \"FALSE\"",
+        "DQS_BIAS : string := \"FALSE\"",
+        "IBUF_LOW_PWR : string := \"TRUE\"",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "USE_IBUFDISABLE : string := \"TRUE\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "OB : out std_ulogic",
+        "I : in std_ulogic",
+        "IB : in std_ulogic",
+        "IBUFDISABLE : in std_ulogic",
+        "INTERMDISABLE : in std_ulogic"
+      ]
+    }
+  },
+  "IBUFDS_GTE2": {
+    "verilog": {
+      "parameters": [
+        "CLKCM_CFG = \"TRUE\"",
+        "CLKRCV_TRST = \"TRUE\"",
+        "[1:0] CLKSWING_CFG = 2'b11"
+      ],
+      "ports": [
+        "output O",
+        "output ODIV2",
+        "input CEB",
+        "input I",
+        "input IB"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CLKCM_CFG : boolean := TRUE",
+        "CLKRCV_TRST : boolean := TRUE",
+        "CLKSWING_CFG : bit_vector := \"11\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "ODIV2 : out std_ulogic",
+        "CEB : in std_ulogic",
+        "I : in std_ulogic",
+        "IB : in std_ulogic"
+      ]
+    }
+  },
+  "IBUFDS_IBUFDISABLE": {
+    "verilog": {
+      "parameters": [
+        "DIFF_TERM = \"FALSE\"",
+        "DQS_BIAS = \"FALSE\"",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SIM_DEVICE = \"7SERIES\"",
+        "USE_IBUFDISABLE = \"TRUE\""
+      ],
+      "ports": [
+        "output O",
+        "input I",
+        "input IB",
+        "input IBUFDISABLE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DIFF_TERM : string := \"FALSE\"",
+        "DQS_BIAS : string := \"FALSE\"",
+        "IBUF_LOW_PWR : string := \"TRUE\"",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "USE_IBUFDISABLE : string := \"TRUE\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "I : in std_ulogic",
+        "IB : in std_ulogic",
+        "IBUFDISABLE : in std_ulogic"
+      ]
+    }
+  },
+  "IBUFDS_INTERMDISABLE": {
+    "verilog": {
+      "parameters": [
+        "DIFF_TERM = \"FALSE\"",
+        "DQS_BIAS = \"FALSE\"",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SIM_DEVICE = \"7SERIES\"",
+        "USE_IBUFDISABLE = \"TRUE\""
+      ],
+      "ports": [
+        "output O",
+        "input I",
+        "input IB",
+        "input IBUFDISABLE",
+        "input INTERMDISABLE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DIFF_TERM : string := \"FALSE\"",
+        "DQS_BIAS : string := \"FALSE\"",
+        "IBUF_LOW_PWR : string := \"TRUE\"",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "USE_IBUFDISABLE : string := \"TRUE\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "I : in std_ulogic",
+        "IB : in std_ulogic",
+        "IBUFDISABLE : in std_ulogic",
+        "INTERMDISABLE : in std_ulogic"
+      ]
+    }
+  },
+  "ICAPE2": {
+    "verilog": {
+      "parameters": [
+        "[31:0] DEVICE_ID = 32'h03651093",
+        "ICAP_WIDTH = \"X32\"",
+        "SIM_CFG_FILE_NAME = \"NONE\""
+      ],
+      "ports": [
+        "output [31:0] O",
+        "input CLK",
+        "input CSIB",
+        "input [31:0] I",
+        "input RDWRB"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DEVICE_ID : bit_vector := X\"03651093\"",
+        "ICAP_WIDTH : string := \"X32\"",
+        "SIM_CFG_FILE_NAME : string := \"NONE\""
+      ],
+      "ports": [
+        "O : out std_logic_vector(31 downto 0)",
+        "CLK : in std_ulogic",
+        "CSIB : in std_ulogic",
+        "I : in std_logic_vector(31 downto 0)",
+        "RDWRB : in std_ulogic"
+      ]
+    }
+  },
+  "IDDR": {
+    "verilog": {
+      "parameters": [
+        "DDR_CLK_EDGE = \"OPPOSITE_EDGE\"",
+        "INIT_Q1 = 1'b0",
+        "INIT_Q2 = 1'b0",
+        "[0:0] IS_C_INVERTED = 1'b0",
+        "[0:0] IS_D_INVERTED = 1'b0",
+        "SRTYPE = \"SYNC\""
+      ],
+      "ports": [
+        "output Q1",
+        "output Q2",
+        "input C",
+        "input CE",
+        "input D",
+        "input R",
+        "input S"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DDR_CLK_EDGE : string := \"OPPOSITE_EDGE\"",
+        "INIT_Q1 : bit := '0'",
+        "INIT_Q2 : bit := '0'",
+        "IS_C_INVERTED : bit := '0'",
+        "IS_D_INVERTED : bit := '0'",
+        "SRTYPE : string := \"SYNC\""
+      ],
+      "ports": [
+        "Q1 : out std_ulogic",
+        "Q2 : out std_ulogic",
+        "C : in std_ulogic",
+        "CE : in std_ulogic",
+        "D : in std_ulogic",
+        "R : in std_ulogic := 'L'",
+        "S : in std_ulogic := 'L'"
+      ]
+    }
+  },
+  "IDDR_2CLK": {
+    "verilog": {
+      "parameters": [
+        "DDR_CLK_EDGE = \"OPPOSITE_EDGE\"",
+        "INIT_Q1 = 1'b0",
+        "INIT_Q2 = 1'b0",
+        "[0:0] IS_CB_INVERTED = 1'b0",
+        "[0:0] IS_C_INVERTED = 1'b0",
+        "[0:0] IS_D_INVERTED = 1'b0",
+        "SRTYPE = \"SYNC\""
+      ],
+      "ports": [
+        "output Q1",
+        "output Q2",
+        "input C",
+        "input CB",
+        "input CE",
+        "input D",
+        "input R",
+        "input S"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DDR_CLK_EDGE : string := \"OPPOSITE_EDGE\"",
+        "INIT_Q1 : bit := '0'",
+        "INIT_Q2 : bit := '0'",
+        "IS_CB_INVERTED : bit := '0'",
+        "IS_C_INVERTED : bit := '0'",
+        "IS_D_INVERTED : bit := '0'",
+        "SRTYPE : string := \"SYNC\""
+      ],
+      "ports": [
+        "Q1 : out std_ulogic",
+        "Q2 : out std_ulogic",
+        "C : in std_ulogic",
+        "CB : in std_ulogic",
+        "CE : in std_ulogic",
+        "D : in std_ulogic",
+        "R : in std_ulogic",
+        "S : in std_ulogic"
+      ]
+    }
+  },
+  "IDELAYCTRL": {
+    "verilog": {
+      "parameters": [
+        "SIM_DEVICE = \"7SERIES\""
+      ],
+      "ports": [
+        "output RDY",
+        "input REFCLK",
+        "input RST"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "SIM_DEVICE : string := \"7SERIES\""
+      ],
+      "ports": [
+        "RDY : out std_ulogic",
+        "REFCLK : in std_ulogic",
+        "RST : in std_ulogic"
+      ]
+    }
+  },
+  "IDELAYE2": {
+    "verilog": {
+      "parameters": [
+        "CINVCTRL_SEL = \"FALSE\"",
+        "DELAY_SRC = \"IDATAIN\"",
+        "HIGH_PERFORMANCE_MODE = \"FALSE\"",
+        "IDELAY_TYPE = \"FIXED\"",
+        "integer IDELAY_VALUE = 0",
+        "[0:0] IS_C_INVERTED = 1'b0",
+        "[0:0] IS_DATAIN_INVERTED = 1'b0",
+        "[0:0] IS_IDATAIN_INVERTED = 1'b0",
+        "PIPE_SEL = \"FALSE\"",
+        "real REFCLK_FREQUENCY = 200.0",
+        "SIGNAL_PATTERN = \"DATA\""
+      ],
+      "ports": [
+        "output [4:0] CNTVALUEOUT",
+        "output DATAOUT",
+        "input C",
+        "input CE",
+        "input CINVCTRL",
+        "input [4:0] CNTVALUEIN",
+        "input DATAIN",
+        "input IDATAIN",
+        "input INC",
+        "input LD",
+        "input LDPIPEEN",
+        "input REGRST"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CINVCTRL_SEL : string := \"FALSE\"",
+        "DELAY_SRC : string := \"IDATAIN\"",
+        "HIGH_PERFORMANCE_MODE : string := \"FALSE\"",
+        "IDELAY_TYPE : string := \"FIXED\"",
+        "IDELAY_VALUE : integer := 0",
+        "IS_C_INVERTED : bit := '0'",
+        "IS_DATAIN_INVERTED : bit := '0'",
+        "IS_IDATAIN_INVERTED : bit := '0'",
+        "PIPE_SEL : string := \"FALSE\"",
+        "REFCLK_FREQUENCY : real := 200.0",
+        "SIGNAL_PATTERN : string := \"DATA\""
+      ],
+      "ports": [
+        "CNTVALUEOUT : out std_logic_vector(4 downto 0)",
+        "DATAOUT : out std_ulogic",
+        "C : in std_ulogic",
+        "CE : in std_ulogic",
+        "CINVCTRL : in std_ulogic",
+        "CNTVALUEIN : in std_logic_vector(4 downto 0)",
+        "DATAIN : in std_ulogic",
+        "IDATAIN : in std_ulogic",
+        "INC : in std_ulogic",
+        "LD : in std_ulogic",
+        "LDPIPEEN : in std_ulogic",
+        "REGRST : in std_ulogic"
+      ]
+    }
+  },
+  "IN_FIFO": {
+    "verilog": {
+      "parameters": [
+        "integer ALMOST_EMPTY_VALUE = 1",
+        "integer ALMOST_FULL_VALUE = 1",
+        "ARRAY_MODE = \"ARRAY_MODE_4_X_8\"",
+        "SYNCHRONOUS_MODE = \"FALSE\""
+      ],
+      "ports": [
+        "output ALMOSTEMPTY",
+        "output ALMOSTFULL",
+        "output EMPTY",
+        "output FULL",
+        "output [7:0] Q0",
+        "output [7:0] Q1",
+        "output [7:0] Q2",
+        "output [7:0] Q3",
+        "output [7:0] Q4",
+        "output [7:0] Q5",
+        "output [7:0] Q6",
+        "output [7:0] Q7",
+        "output [7:0] Q8",
+        "output [7:0] Q9",
+        "input [3:0] D0",
+        "input [3:0] D1",
+        "input [3:0] D2",
+        "input [3:0] D3",
+        "input [3:0] D4",
+        "input [7:0] D5",
+        "input [7:0] D6",
+        "input [3:0] D7",
+        "input [3:0] D8",
+        "input [3:0] D9",
+        "input RDCLK",
+        "input RDEN",
+        "input RESET",
+        "input WRCLK",
+        "input WREN"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "ALMOST_EMPTY_VALUE : integer := 1",
+        "ALMOST_FULL_VALUE : integer := 1",
+        "ARRAY_MODE : string := \"ARRAY_MODE_4_X_8\"",
+        "SYNCHRONOUS_MODE : string := \"FALSE\""
+      ],
+      "ports": [
+        "ALMOSTEMPTY : out std_ulogic",
+        "ALMOSTFULL : out std_ulogic",
+        "EMPTY : out std_ulogic",
+        "FULL : out std_ulogic",
+        "Q0 : out std_logic_vector(7 downto 0)",
+        "Q1 : out std_logic_vector(7 downto 0)",
+        "Q2 : out std_logic_vector(7 downto 0)",
+        "Q3 : out std_logic_vector(7 downto 0)",
+        "Q4 : out std_logic_vector(7 downto 0)",
+        "Q5 : out std_logic_vector(7 downto 0)",
+        "Q6 : out std_logic_vector(7 downto 0)",
+        "Q7 : out std_logic_vector(7 downto 0)",
+        "Q8 : out std_logic_vector(7 downto 0)",
+        "Q9 : out std_logic_vector(7 downto 0)",
+        "D0 : in std_logic_vector(3 downto 0)",
+        "D1 : in std_logic_vector(3 downto 0)",
+        "D2 : in std_logic_vector(3 downto 0)",
+        "D3 : in std_logic_vector(3 downto 0)",
+        "D4 : in std_logic_vector(3 downto 0)",
+        "D5 : in std_logic_vector(7 downto 0)",
+        "D6 : in std_logic_vector(7 downto 0)",
+        "D7 : in std_logic_vector(3 downto 0)",
+        "D8 : in std_logic_vector(3 downto 0)",
+        "D9 : in std_logic_vector(3 downto 0)",
+        "RDCLK : in std_ulogic",
+        "RDEN : in std_ulogic",
+        "RESET : in std_ulogic",
+        "WRCLK : in std_ulogic",
+        "WREN : in std_ulogic"
+      ]
+    }
+  },
+  "IOBUF": {
+    "verilog": {
+      "parameters": [
+        "integer DRIVE = 12",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SLEW = \"SLOW\""
+      ],
+      "ports": [
+        "output O",
+        "inout IO",
+        "input I",
+        "input T"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DRIVE : integer := 12",
+        "IBUF_LOW_PWR : boolean := TRUE",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SLEW : string := \"SLOW\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "IO : inout std_ulogic",
+        "I : in std_ulogic",
+        "T : in std_ulogic"
+      ]
+    }
+  },
+  "IOBUF_DCIEN": {
+    "verilog": {
+      "parameters": [
+        "integer DRIVE = 12",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SIM_DEVICE = \"7SERIES\"",
+        "SLEW = \"SLOW\"",
+        "USE_IBUFDISABLE = \"TRUE\""
+      ],
+      "ports": [
+        "output O",
+        "inout IO",
+        "input DCITERMDISABLE",
+        "input I",
+        "input IBUFDISABLE",
+        "input T"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DRIVE : integer := 12",
+        "IBUF_LOW_PWR : string := \"TRUE\"",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "SLEW : string := \"SLOW\"",
+        "USE_IBUFDISABLE : string := \"TRUE\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "IO : inout std_ulogic",
+        "DCITERMDISABLE : in std_ulogic",
+        "I : in std_ulogic",
+        "IBUFDISABLE : in std_ulogic",
+        "T : in std_ulogic"
+      ]
+    }
+  },
+  "IOBUF_INTERMDISABLE": {
+    "verilog": {
+      "parameters": [
+        "integer DRIVE = 12",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SIM_DEVICE = \"7SERIES\"",
+        "SLEW = \"SLOW\"",
+        "USE_IBUFDISABLE = \"TRUE\""
+      ],
+      "ports": [
+        "output O",
+        "inout IO",
+        "input I",
+        "input IBUFDISABLE",
+        "input INTERMDISABLE",
+        "input T"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DRIVE : integer := 12",
+        "IBUF_LOW_PWR : string := \"TRUE\"",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "SLEW : string := \"SLOW\"",
+        "USE_IBUFDISABLE : string := \"TRUE\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "IO : inout std_ulogic",
+        "I : in std_ulogic",
+        "IBUFDISABLE : in std_ulogic",
+        "INTERMDISABLE : in std_ulogic",
+        "T : in std_ulogic"
+      ]
+    }
+  },
+  "IOBUFDS": {
+    "verilog": {
+      "parameters": [
+        "DIFF_TERM = \"FALSE\"",
+        "DQS_BIAS = \"FALSE\"",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SLEW = \"SLOW\""
+      ],
+      "ports": [
+        "output O",
+        "inout IO",
+        "inout IOB",
+        "input I",
+        "input T"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DIFF_TERM : boolean := FALSE",
+        "DQS_BIAS : string := \"FALSE\"",
+        "IBUF_LOW_PWR : boolean := TRUE",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SLEW : string := \"SLOW\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "IO : inout std_ulogic",
+        "IOB : inout std_ulogic",
+        "I : in std_ulogic",
+        "T : in std_ulogic"
+      ]
+    }
+  },
+  "IOBUFDS_DCIEN": {
+    "verilog": {
+      "parameters": [
+        "DIFF_TERM = \"FALSE\"",
+        "DQS_BIAS = \"FALSE\"",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SIM_DEVICE = \"7SERIES\"",
+        "SLEW = \"SLOW\"",
+        "USE_IBUFDISABLE = \"TRUE\""
+      ],
+      "ports": [
+        "output O",
+        "inout IO",
+        "inout IOB",
+        "input DCITERMDISABLE",
+        "input I",
+        "input IBUFDISABLE",
+        "input T"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DIFF_TERM : string := \"FALSE\"",
+        "DQS_BIAS : string := \"FALSE\"",
+        "IBUF_LOW_PWR : string := \"TRUE\"",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "SLEW : string := \"SLOW\"",
+        "USE_IBUFDISABLE : string := \"TRUE\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "IO : inout std_ulogic",
+        "IOB : inout std_ulogic",
+        "DCITERMDISABLE : in std_ulogic",
+        "I : in std_ulogic",
+        "IBUFDISABLE : in std_ulogic",
+        "T : in std_ulogic"
+      ]
+    }
+  },
+  "IOBUFDS_DIFF_OUT": {
+    "verilog": {
+      "parameters": [
+        "DIFF_TERM = \"FALSE\"",
+        "DQS_BIAS = \"FALSE\"",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\""
+      ],
+      "ports": [
+        "output O",
+        "output OB",
+        "inout IO",
+        "inout IOB",
+        "input I",
+        "input TM",
+        "input TS"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DIFF_TERM : boolean := FALSE",
+        "DQS_BIAS : string := \"FALSE\"",
+        "IBUF_LOW_PWR : boolean := TRUE",
+        "IOSTANDARD : string := \"DEFAULT\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "OB : out std_ulogic",
+        "IO : inout std_ulogic",
+        "IOB : inout std_ulogic",
+        "I : in std_ulogic",
+        "TM : in std_ulogic",
+        "TS : in std_ulogic"
+      ]
+    }
+  },
+  "IOBUFDS_DIFF_OUT_DCIEN": {
+    "verilog": {
+      "parameters": [
+        "DIFF_TERM = \"FALSE\"",
+        "DQS_BIAS = \"FALSE\"",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SIM_DEVICE = \"7SERIES\"",
+        "USE_IBUFDISABLE = \"TRUE\""
+      ],
+      "ports": [
+        "output O",
+        "output OB",
+        "inout IO",
+        "inout IOB",
+        "input DCITERMDISABLE",
+        "input I",
+        "input IBUFDISABLE",
+        "input TM",
+        "input TS"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DIFF_TERM : string := \"FALSE\"",
+        "DQS_BIAS : string := \"FALSE\"",
+        "IBUF_LOW_PWR : string := \"TRUE\"",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "USE_IBUFDISABLE : string := \"TRUE\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "OB : out std_ulogic",
+        "IO : inout std_ulogic",
+        "IOB : inout std_ulogic",
+        "DCITERMDISABLE : in std_ulogic",
+        "I : in std_ulogic",
+        "IBUFDISABLE : in std_ulogic",
+        "TM : in std_ulogic",
+        "TS : in std_ulogic"
+      ]
+    }
+  },
+  "IOBUFDS_DIFF_OUT_INTERMDISABLE": {
+    "verilog": {
+      "parameters": [
+        "DIFF_TERM = \"FALSE\"",
+        "DQS_BIAS = \"FALSE\"",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SIM_DEVICE = \"7SERIES\"",
+        "USE_IBUFDISABLE = \"TRUE\""
+      ],
+      "ports": [
+        "output O",
+        "output OB",
+        "inout IO",
+        "inout IOB",
+        "input I",
+        "input IBUFDISABLE",
+        "input INTERMDISABLE",
+        "input TM",
+        "input TS"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DIFF_TERM : string := \"FALSE\"",
+        "DQS_BIAS : string := \"FALSE\"",
+        "IBUF_LOW_PWR : string := \"TRUE\"",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "USE_IBUFDISABLE : string := \"TRUE\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "OB : out std_ulogic",
+        "IO : inout std_ulogic",
+        "IOB : inout std_ulogic",
+        "I : in std_ulogic",
+        "IBUFDISABLE : in std_ulogic",
+        "INTERMDISABLE : in std_ulogic",
+        "TM : in std_ulogic",
+        "TS : in std_ulogic"
+      ]
+    }
+  },
+  "IOBUFDS_INTERMDISABLE": {
+    "verilog": {
+      "parameters": [
+        "DIFF_TERM = \"FALSE\"",
+        "DQS_BIAS = \"FALSE\"",
+        "IBUF_LOW_PWR = \"TRUE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SIM_DEVICE = \"7SERIES\"",
+        "SLEW = \"SLOW\"",
+        "USE_IBUFDISABLE = \"TRUE\""
+      ],
+      "ports": [
+        "output O",
+        "inout IO",
+        "inout IOB",
+        "input I",
+        "input IBUFDISABLE",
+        "input INTERMDISABLE",
+        "input T"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DIFF_TERM : string := \"FALSE\"",
+        "DQS_BIAS : string := \"FALSE\"",
+        "IBUF_LOW_PWR : string := \"TRUE\"",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "SLEW : string := \"SLOW\"",
+        "USE_IBUFDISABLE : string := \"TRUE\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "IO : inout std_ulogic",
+        "IOB : inout std_ulogic",
+        "I : in std_ulogic",
+        "IBUFDISABLE : in std_ulogic",
+        "INTERMDISABLE : in std_ulogic",
+        "T : in std_ulogic"
+      ]
+    }
+  },
+  "ISERDESE2": {
+    "verilog": {
+      "parameters": [
+        "DATA_RATE = \"DDR\"",
+        "integer DATA_WIDTH = 4",
+        "DYN_CLKDIV_INV_EN = \"FALSE\"",
+        "DYN_CLK_INV_EN = \"FALSE\"",
+        "[0:0] INIT_Q1 = 1'b0",
+        "[0:0] INIT_Q2 = 1'b0",
+        "[0:0] INIT_Q3 = 1'b0",
+        "[0:0] INIT_Q4 = 1'b0",
+        "INTERFACE_TYPE = \"MEMORY\"",
+        "IOBDELAY = \"NONE\"",
+        "[0:0] IS_CLKB_INVERTED = 1'b0",
+        "[0:0] IS_CLKDIVP_INVERTED = 1'b0",
+        "[0:0] IS_CLKDIV_INVERTED = 1'b0",
+        "[0:0] IS_CLK_INVERTED = 1'b0",
+        "[0:0] IS_D_INVERTED = 1'b0",
+        "[0:0] IS_OCLKB_INVERTED = 1'b0",
+        "[0:0] IS_OCLK_INVERTED = 1'b0",
+        "integer NUM_CE = 2",
+        "OFB_USED = \"FALSE\"",
+        "SERDES_MODE = \"MASTER\"",
+        "[0:0] SRVAL_Q1 = 1'b0",
+        "[0:0] SRVAL_Q2 = 1'b0",
+        "[0:0] SRVAL_Q3 = 1'b0",
+        "[0:0] SRVAL_Q4 = 1'b0"
+      ],
+      "ports": [
+        "output O",
+        "output Q1",
+        "output Q2",
+        "output Q3",
+        "output Q4",
+        "output Q5",
+        "output Q6",
+        "output Q7",
+        "output Q8",
+        "output SHIFTOUT1",
+        "output SHIFTOUT2",
+        "input BITSLIP",
+        "input CE1",
+        "input CE2",
+        "input CLK",
+        "input CLKB",
+        "input CLKDIV",
+        "input CLKDIVP",
+        "input D",
+        "input DDLY",
+        "input DYNCLKDIVSEL",
+        "input DYNCLKSEL",
+        "input OCLK",
+        "input OCLKB",
+        "input OFB",
+        "input RST",
+        "input SHIFTIN1",
+        "input SHIFTIN2"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DATA_RATE : string := \"DDR\"",
+        "DATA_WIDTH : integer := 4",
+        "DYN_CLKDIV_INV_EN : string := \"FALSE\"",
+        "DYN_CLK_INV_EN : string := \"FALSE\"",
+        "INIT_Q1 : bit := '0'",
+        "INIT_Q2 : bit := '0'",
+        "INIT_Q3 : bit := '0'",
+        "INIT_Q4 : bit := '0'",
+        "INTERFACE_TYPE : string := \"MEMORY\"",
+        "IOBDELAY : string := \"NONE\"",
+        "IS_CLKB_INVERTED : bit := '0'",
+        "IS_CLKDIVP_INVERTED : bit := '0'",
+        "IS_CLKDIV_INVERTED : bit := '0'",
+        "IS_CLK_INVERTED : bit := '0'",
+        "IS_D_INVERTED : bit := '0'",
+        "IS_OCLKB_INVERTED : bit := '0'",
+        "IS_OCLK_INVERTED : bit := '0'",
+        "NUM_CE : integer := 2",
+        "OFB_USED : string := \"FALSE\"",
+        "SERDES_MODE : string := \"MASTER\"",
+        "SRVAL_Q1 : bit := '0'",
+        "SRVAL_Q2 : bit := '0'",
+        "SRVAL_Q3 : bit := '0'",
+        "SRVAL_Q4 : bit := '0'"
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "Q1 : out std_ulogic",
+        "Q2 : out std_ulogic",
+        "Q3 : out std_ulogic",
+        "Q4 : out std_ulogic",
+        "Q5 : out std_ulogic",
+        "Q6 : out std_ulogic",
+        "Q7 : out std_ulogic",
+        "Q8 : out std_ulogic",
+        "SHIFTOUT1 : out std_ulogic",
+        "SHIFTOUT2 : out std_ulogic",
+        "BITSLIP : in std_ulogic",
+        "CE1 : in std_ulogic",
+        "CE2 : in std_ulogic",
+        "CLK : in std_ulogic",
+        "CLKB : in std_ulogic",
+        "CLKDIV : in std_ulogic",
+        "CLKDIVP : in std_ulogic",
+        "D : in std_ulogic",
+        "DDLY : in std_ulogic",
+        "DYNCLKDIVSEL : in std_ulogic",
+        "DYNCLKSEL : in std_ulogic",
+        "OCLK : in std_ulogic",
+        "OCLKB : in std_ulogic",
+        "OFB : in std_ulogic",
+        "RST : in std_ulogic",
+        "SHIFTIN1 : in std_ulogic",
+        "SHIFTIN2 : in std_ulogic"
+      ]
+    }
+  },
+  "KEEPER": {
+    "verilog": {
+      "parameters": [],
+      "ports": [
+        "inout O"
+      ]
+    },
+    "vhdl": {
+      "generics": [],
+      "ports": [
+        "O : inout std_ulogic := 'W'"
+      ]
+    }
+  },
+  "LDCE": {
+    "verilog": {
+      "parameters": [
+        "[0:0] INIT = 1'b0",
+        "[0:0] IS_CLR_INVERTED = 1'b0",
+        "[0:0] IS_G_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output Q",
+        "input CLR",
+        "input D",
+        "input G",
+        "input GE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit := '0'",
+        "IS_CLR_INVERTED : bit := '0'",
+        "IS_G_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "Q : out std_ulogic",
+        "CLR : in std_ulogic",
+        "D : in std_ulogic",
+        "G : in std_ulogic",
+        "GE : in std_ulogic"
+      ]
+    }
+  },
+  "LDPE": {
+    "verilog": {
+      "parameters": [
+        "[0:0] INIT = 1'b1",
+        "[0:0] IS_G_INVERTED = 1'b0",
+        "[0:0] IS_PRE_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output Q",
+        "input D",
+        "input G",
+        "input GE",
+        "input PRE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit := '1'",
+        "IS_G_INVERTED : bit := '0'",
+        "IS_PRE_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "Q : out std_ulogic",
+        "D : in std_ulogic",
+        "G : in std_ulogic",
+        "GE : in std_ulogic",
+        "PRE : in std_ulogic"
+      ]
+    }
+  },
+  "LUT1": {
+    "verilog": {
+      "parameters": [
+        "[1:0] INIT = 2'h0"
+      ],
+      "ports": [
+        "output O",
+        "input I0"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector := X\"0\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "I0 : in std_ulogic"
+      ]
+    }
+  },
+  "LUT2": {
+    "verilog": {
+      "parameters": [
+        "[3:0] INIT = 4'h0"
+      ],
+      "ports": [
+        "output O",
+        "input I0",
+        "input I1"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector := X\"0\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "I0 : in std_ulogic",
+        "I1 : in std_ulogic"
+      ]
+    }
+  },
+  "LUT3": {
+    "verilog": {
+      "parameters": [
+        "[7:0] INIT = 8'h00"
+      ],
+      "ports": [
+        "output O",
+        "input I0",
+        "input I1",
+        "input I2"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector := X\"00\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "I0 : in std_ulogic",
+        "I1 : in std_ulogic",
+        "I2 : in std_ulogic"
+      ]
+    }
+  },
+  "LUT4": {
+    "verilog": {
+      "parameters": [
+        "[15:0] INIT = 16'h0000"
+      ],
+      "ports": [
+        "output O",
+        "input I0",
+        "input I1",
+        "input I2",
+        "input I3"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector := X\"0000\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "I0 : in std_ulogic",
+        "I1 : in std_ulogic",
+        "I2 : in std_ulogic",
+        "I3 : in std_ulogic"
+      ]
+    }
+  },
+  "LUT5": {
+    "verilog": {
+      "parameters": [
+        "[31:0] INIT = 32'h00000000"
+      ],
+      "ports": [
+        "output O",
+        "input I0",
+        "input I1",
+        "input I2",
+        "input I3",
+        "input I4"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector := X\"00000000\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "I0 : in std_ulogic",
+        "I1 : in std_ulogic",
+        "I2 : in std_ulogic",
+        "I3 : in std_ulogic",
+        "I4 : in std_ulogic"
+      ]
+    }
+  },
+  "LUT6": {
+    "verilog": {
+      "parameters": [
+        "[63:0] INIT = 64'h0000000000000000"
+      ],
+      "ports": [
+        "output O",
+        "input I0",
+        "input I1",
+        "input I2",
+        "input I3",
+        "input I4",
+        "input I5"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector := X\"0000000000000000\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "I0 : in std_ulogic",
+        "I1 : in std_ulogic",
+        "I2 : in std_ulogic",
+        "I3 : in std_ulogic",
+        "I4 : in std_ulogic",
+        "I5 : in std_ulogic"
+      ]
+    }
+  },
+  "LUT6_2": {
+    "verilog": {
+      "parameters": [
+        "[63:0] INIT = 64'h0000000000000000"
+      ],
+      "ports": [
+        "output O5",
+        "output O6",
+        "input I0",
+        "input I1",
+        "input I2",
+        "input I3",
+        "input I4",
+        "input I5"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector := X\"0000000000000000\""
+      ],
+      "ports": [
+        "O5 : out std_ulogic",
+        "O6 : out std_ulogic",
+        "I0 : in std_ulogic",
+        "I1 : in std_ulogic",
+        "I2 : in std_ulogic",
+        "I3 : in std_ulogic",
+        "I4 : in std_ulogic",
+        "I5 : in std_ulogic"
+      ]
+    }
+  },
+  "MMCME2_ADV": {
+    "verilog": {
+      "parameters": [
+        "BANDWIDTH = \"OPTIMIZED\"",
+        "real CLKFBOUT_MULT_F = 5.000",
+        "real CLKFBOUT_PHASE = 0.000",
+        "CLKFBOUT_USE_FINE_PS = \"FALSE\"",
+        "real CLKIN1_PERIOD = 0.000",
+        "real CLKIN2_PERIOD = 0.000",
+        "real CLKOUT0_DIVIDE_F = 1.000",
+        "real CLKOUT0_DUTY_CYCLE = 0.500",
+        "real CLKOUT0_PHASE = 0.000",
+        "CLKOUT0_USE_FINE_PS = \"FALSE\"",
+        "integer CLKOUT1_DIVIDE = 1",
+        "real CLKOUT1_DUTY_CYCLE = 0.500",
+        "real CLKOUT1_PHASE = 0.000",
+        "CLKOUT1_USE_FINE_PS = \"FALSE\"",
+        "integer CLKOUT2_DIVIDE = 1",
+        "real CLKOUT2_DUTY_CYCLE = 0.500",
+        "real CLKOUT2_PHASE = 0.000",
+        "CLKOUT2_USE_FINE_PS = \"FALSE\"",
+        "integer CLKOUT3_DIVIDE = 1",
+        "real CLKOUT3_DUTY_CYCLE = 0.500",
+        "real CLKOUT3_PHASE = 0.000",
+        "CLKOUT3_USE_FINE_PS = \"FALSE\"",
+        "CLKOUT4_CASCADE = \"FALSE\"",
+        "integer CLKOUT4_DIVIDE = 1",
+        "real CLKOUT4_DUTY_CYCLE = 0.500",
+        "real CLKOUT4_PHASE = 0.000",
+        "CLKOUT4_USE_FINE_PS = \"FALSE\"",
+        "integer CLKOUT5_DIVIDE = 1",
+        "real CLKOUT5_DUTY_CYCLE = 0.500",
+        "real CLKOUT5_PHASE = 0.000",
+        "CLKOUT5_USE_FINE_PS = \"FALSE\"",
+        "integer CLKOUT6_DIVIDE = 1",
+        "real CLKOUT6_DUTY_CYCLE = 0.500",
+        "real CLKOUT6_PHASE = 0.000",
+        "CLKOUT6_USE_FINE_PS = \"FALSE\"",
+        "COMPENSATION = \"ZHOLD\"",
+        "integer DIVCLK_DIVIDE = 1",
+        "[0:0] IS_CLKINSEL_INVERTED = 1'b0",
+        "[0:0] IS_PSEN_INVERTED = 1'b0",
+        "[0:0] IS_PSINCDEC_INVERTED = 1'b0",
+        "[0:0] IS_PWRDWN_INVERTED = 1'b0",
+        "[0:0] IS_RST_INVERTED = 1'b0",
+        "real REF_JITTER1 = 0.010",
+        "real REF_JITTER2 = 0.010",
+        "SS_EN = \"FALSE\"",
+        "SS_MODE = \"CENTER_HIGH\"",
+        "integer SS_MOD_PERIOD = 10000",
+        "STARTUP_WAIT = \"FALSE\""
+      ],
+      "ports": [
+        "output CLKFBOUT",
+        "output CLKFBOUTB",
+        "output CLKFBSTOPPED",
+        "output CLKINSTOPPED",
+        "output CLKOUT0",
+        "output CLKOUT0B",
+        "output CLKOUT1",
+        "output CLKOUT1B",
+        "output CLKOUT2",
+        "output CLKOUT2B",
+        "output CLKOUT3",
+        "output CLKOUT3B",
+        "output CLKOUT4",
+        "output CLKOUT5",
+        "output CLKOUT6",
+        "output [15:0] DO",
+        "output DRDY",
+        "output LOCKED",
+        "output PSDONE",
+        "input CLKFBIN",
+        "input CLKIN1",
+        "input CLKIN2",
+        "input CLKINSEL",
+        "input [6:0] DADDR",
+        "input DCLK",
+        "input DEN",
+        "input [15:0] DI",
+        "input DWE",
+        "input PSCLK",
+        "input PSEN",
+        "input PSINCDEC",
+        "input PWRDWN",
+        "input RST"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "BANDWIDTH : string := \"OPTIMIZED\"",
+        "CLKFBOUT_MULT_F : real := 5.000",
+        "CLKFBOUT_PHASE : real := 0.000",
+        "CLKFBOUT_USE_FINE_PS : boolean := FALSE",
+        "CLKIN1_PERIOD : real := 0.000",
+        "CLKIN2_PERIOD : real := 0.000",
+        "CLKOUT0_DIVIDE_F : real := 1.000",
+        "CLKOUT0_DUTY_CYCLE : real := 0.500",
+        "CLKOUT0_PHASE : real := 0.000",
+        "CLKOUT0_USE_FINE_PS : boolean := FALSE",
+        "CLKOUT1_DIVIDE : integer := 1",
+        "CLKOUT1_DUTY_CYCLE : real := 0.500",
+        "CLKOUT1_PHASE : real := 0.000",
+        "CLKOUT1_USE_FINE_PS : boolean := FALSE",
+        "CLKOUT2_DIVIDE : integer := 1",
+        "CLKOUT2_DUTY_CYCLE : real := 0.500",
+        "CLKOUT2_PHASE : real := 0.000",
+        "CLKOUT2_USE_FINE_PS : boolean := FALSE",
+        "CLKOUT3_DIVIDE : integer := 1",
+        "CLKOUT3_DUTY_CYCLE : real := 0.500",
+        "CLKOUT3_PHASE : real := 0.000",
+        "CLKOUT3_USE_FINE_PS : boolean := FALSE",
+        "CLKOUT4_CASCADE : boolean := FALSE",
+        "CLKOUT4_DIVIDE : integer := 1",
+        "CLKOUT4_DUTY_CYCLE : real := 0.500",
+        "CLKOUT4_PHASE : real := 0.000",
+        "CLKOUT4_USE_FINE_PS : boolean := FALSE",
+        "CLKOUT5_DIVIDE : integer := 1",
+        "CLKOUT5_DUTY_CYCLE : real := 0.500",
+        "CLKOUT5_PHASE : real := 0.000",
+        "CLKOUT5_USE_FINE_PS : boolean := FALSE",
+        "CLKOUT6_DIVIDE : integer := 1",
+        "CLKOUT6_DUTY_CYCLE : real := 0.500",
+        "CLKOUT6_PHASE : real := 0.000",
+        "CLKOUT6_USE_FINE_PS : boolean := FALSE",
+        "COMPENSATION : string := \"ZHOLD\"",
+        "DIVCLK_DIVIDE : integer := 1",
+        "IS_CLKINSEL_INVERTED : bit := '0'",
+        "IS_PSEN_INVERTED : bit := '0'",
+        "IS_PSINCDEC_INVERTED : bit := '0'",
+        "IS_PWRDWN_INVERTED : bit := '0'",
+        "IS_RST_INVERTED : bit := '0'",
+        "REF_JITTER1 : real := 0.0",
+        "REF_JITTER2 : real := 0.0",
+        "SS_EN : string := \"FALSE\"",
+        "SS_MODE : string := \"CENTER_HIGH\"",
+        "SS_MOD_PERIOD : integer := 10000",
+        "STARTUP_WAIT : boolean := FALSE"
+      ],
+      "ports": [
+        "CLKFBOUT : out std_ulogic := '0'",
+        "CLKFBOUTB : out std_ulogic := '0'",
+        "CLKFBSTOPPED : out std_ulogic := '0'",
+        "CLKINSTOPPED : out std_ulogic := '0'",
+        "CLKOUT0 : out std_ulogic := '0'",
+        "CLKOUT0B : out std_ulogic := '0'",
+        "CLKOUT1 : out std_ulogic := '0'",
+        "CLKOUT1B : out std_ulogic := '0'",
+        "CLKOUT2 : out std_ulogic := '0'",
+        "CLKOUT2B : out std_ulogic := '0'",
+        "CLKOUT3 : out std_ulogic := '0'",
+        "CLKOUT3B : out std_ulogic := '0'",
+        "CLKOUT4 : out std_ulogic := '0'",
+        "CLKOUT5 : out std_ulogic := '0'",
+        "CLKOUT6 : out std_ulogic := '0'",
+        "DO : out std_logic_vector(15 downto 0)",
+        "DRDY : out std_ulogic := '0'",
+        "LOCKED : out std_ulogic := '0'",
+        "PSDONE : out std_ulogic := '0'",
+        "CLKFBIN : in std_ulogic",
+        "CLKIN1 : in std_ulogic",
+        "CLKIN2 : in std_ulogic",
+        "CLKINSEL : in std_ulogic",
+        "DADDR : in std_logic_vector(6 downto 0)",
+        "DCLK : in std_ulogic",
+        "DEN : in std_ulogic",
+        "DI : in std_logic_vector(15 downto 0)",
+        "DWE : in std_ulogic",
+        "PSCLK : in std_ulogic",
+        "PSEN : in std_ulogic",
+        "PSINCDEC : in std_ulogic",
+        "PWRDWN : in std_ulogic",
+        "RST : in std_ulogic"
+      ]
+    }
+  },
+  "MMCME2_BASE": {
+    "verilog": {
+      "parameters": [
+        "BANDWIDTH = \"OPTIMIZED\"",
+        "real CLKFBOUT_MULT_F = 5.000",
+        "real CLKFBOUT_PHASE = 0.000",
+        "real CLKIN1_PERIOD = 0.000",
+        "real CLKOUT0_DIVIDE_F = 1.000",
+        "real CLKOUT0_DUTY_CYCLE = 0.500",
+        "real CLKOUT0_PHASE = 0.000",
+        "integer CLKOUT1_DIVIDE = 1",
+        "real CLKOUT1_DUTY_CYCLE = 0.500",
+        "real CLKOUT1_PHASE = 0.000",
+        "integer CLKOUT2_DIVIDE = 1",
+        "real CLKOUT2_DUTY_CYCLE = 0.500",
+        "real CLKOUT2_PHASE = 0.000",
+        "integer CLKOUT3_DIVIDE = 1",
+        "real CLKOUT3_DUTY_CYCLE = 0.500",
+        "real CLKOUT3_PHASE = 0.000",
+        "CLKOUT4_CASCADE = \"FALSE\"",
+        "integer CLKOUT4_DIVIDE = 1",
+        "real CLKOUT4_DUTY_CYCLE = 0.500",
+        "real CLKOUT4_PHASE = 0.000",
+        "integer CLKOUT5_DIVIDE = 1",
+        "real CLKOUT5_DUTY_CYCLE = 0.500",
+        "real CLKOUT5_PHASE = 0.000",
+        "integer CLKOUT6_DIVIDE = 1",
+        "real CLKOUT6_DUTY_CYCLE = 0.500",
+        "real CLKOUT6_PHASE = 0.000",
+        "integer DIVCLK_DIVIDE = 1",
+        "real REF_JITTER1 = 0.010",
+        "STARTUP_WAIT = \"FALSE\""
+      ],
+      "ports": [
+        "output CLKFBOUT",
+        "output CLKFBOUTB",
+        "output CLKOUT0",
+        "output CLKOUT0B",
+        "output CLKOUT1",
+        "output CLKOUT1B",
+        "output CLKOUT2",
+        "output CLKOUT2B",
+        "output CLKOUT3",
+        "output CLKOUT3B",
+        "output CLKOUT4",
+        "output CLKOUT5",
+        "output CLKOUT6",
+        "output LOCKED",
+        "input CLKFBIN",
+        "input CLKIN1",
+        "input PWRDWN",
+        "input RST"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "BANDWIDTH : string := \"OPTIMIZED\"",
+        "CLKFBOUT_MULT_F : real := 5.000",
+        "CLKFBOUT_PHASE : real := 0.000",
+        "CLKIN1_PERIOD : real := 0.000",
+        "CLKOUT0_DIVIDE_F : real := 1.000",
+        "CLKOUT0_DUTY_CYCLE : real := 0.500",
+        "CLKOUT0_PHASE : real := 0.000",
+        "CLKOUT1_DIVIDE : integer := 1",
+        "CLKOUT1_DUTY_CYCLE : real := 0.500",
+        "CLKOUT1_PHASE : real := 0.000",
+        "CLKOUT2_DIVIDE : integer := 1",
+        "CLKOUT2_DUTY_CYCLE : real := 0.500",
+        "CLKOUT2_PHASE : real := 0.000",
+        "CLKOUT3_DIVIDE : integer := 1",
+        "CLKOUT3_DUTY_CYCLE : real := 0.500",
+        "CLKOUT3_PHASE : real := 0.000",
+        "CLKOUT4_CASCADE : boolean := FALSE",
+        "CLKOUT4_DIVIDE : integer := 1",
+        "CLKOUT4_DUTY_CYCLE : real := 0.500",
+        "CLKOUT4_PHASE : real := 0.000",
+        "CLKOUT5_DIVIDE : integer := 1",
+        "CLKOUT5_DUTY_CYCLE : real := 0.500",
+        "CLKOUT5_PHASE : real := 0.000",
+        "CLKOUT6_DIVIDE : integer := 1",
+        "CLKOUT6_DUTY_CYCLE : real := 0.500",
+        "CLKOUT6_PHASE : real := 0.000",
+        "DIVCLK_DIVIDE : integer := 1",
+        "REF_JITTER1 : real := 0.010",
+        "STARTUP_WAIT : boolean := FALSE"
+      ],
+      "ports": [
+        "CLKFBOUT : out std_ulogic",
+        "CLKFBOUTB : out std_ulogic",
+        "CLKOUT0 : out std_ulogic",
+        "CLKOUT0B : out std_ulogic",
+        "CLKOUT1 : out std_ulogic",
+        "CLKOUT1B : out std_ulogic",
+        "CLKOUT2 : out std_ulogic",
+        "CLKOUT2B : out std_ulogic",
+        "CLKOUT3 : out std_ulogic",
+        "CLKOUT3B : out std_ulogic",
+        "CLKOUT4 : out std_ulogic",
+        "CLKOUT5 : out std_ulogic",
+        "CLKOUT6 : out std_ulogic",
+        "LOCKED : out std_ulogic",
+        "CLKFBIN : in std_ulogic",
+        "CLKIN1 : in std_ulogic",
+        "PWRDWN : in std_ulogic",
+        "RST : in std_ulogic"
+      ]
+    }
+  },
+  "MUXF7": {
+    "verilog": {
+      "parameters": [],
+      "ports": [
+        "output O",
+        "input I0",
+        "input I1",
+        "input S"
+      ]
+    },
+    "vhdl": {
+      "generics": [],
+      "ports": [
+        "O : out std_ulogic",
+        "I0 : in std_ulogic",
+        "I1 : in std_ulogic",
+        "S : in std_ulogic"
+      ]
+    }
+  },
+  "MUXF8": {
+    "verilog": {
+      "parameters": [],
+      "ports": [
+        "output O",
+        "input I0",
+        "input I1",
+        "input S"
+      ]
+    },
+    "vhdl": {
+      "generics": [],
+      "ports": [
+        "O : out std_ulogic",
+        "I0 : in std_ulogic",
+        "I1 : in std_ulogic",
+        "S : in std_ulogic"
+      ]
+    }
+  },
+  "OBUF": {
+    "verilog": {
+      "parameters": [
+        "CAPACITANCE = \"DONT_CARE\"",
+        "integer DRIVE = 12",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SLEW = \"SLOW\""
+      ],
+      "ports": [
+        "output O",
+        "input I"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CAPACITANCE : string := \"DONT_CARE\"",
+        "DRIVE : integer := 12",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SLEW : string := \"SLOW\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "I : in std_ulogic"
+      ]
+    }
+  },
+  "OBUFDS": {
+    "verilog": {
+      "parameters": [
+        "CAPACITANCE = \"DONT_CARE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SLEW = \"SLOW\""
+      ],
+      "ports": [
+        "output O",
+        "output OB",
+        "input I"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CAPACITANCE : string := \"DONT_CARE\"",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SLEW : string := \"SLOW\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "OB : out std_ulogic",
+        "I : in std_ulogic"
+      ]
+    }
+  },
+  "OBUFT": {
+    "verilog": {
+      "parameters": [
+        "CAPACITANCE = \"DONT_CARE\"",
+        "integer DRIVE = 12",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SLEW = \"SLOW\""
+      ],
+      "ports": [
+        "output O",
+        "input I",
+        "input T"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CAPACITANCE : string := \"DONT_CARE\"",
+        "DRIVE : integer := 12",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SLEW : string := \"SLOW\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "I : in std_ulogic",
+        "T : in std_ulogic"
+      ]
+    }
+  },
+  "OBUFTDS": {
+    "verilog": {
+      "parameters": [
+        "CAPACITANCE = \"DONT_CARE\"",
+        "IOSTANDARD = \"DEFAULT\"",
+        "SLEW = \"SLOW\""
+      ],
+      "ports": [
+        "output O",
+        "output OB",
+        "input I",
+        "input T"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CAPACITANCE : string := \"DONT_CARE\"",
+        "IOSTANDARD : string := \"DEFAULT\"",
+        "SLEW : string := \"SLOW\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "OB : out std_ulogic",
+        "I : in std_ulogic",
+        "T : in std_ulogic"
+      ]
+    }
+  },
+  "ODDR": {
+    "verilog": {
+      "parameters": [
+        "DDR_CLK_EDGE = \"OPPOSITE_EDGE\"",
+        "INIT = 1'b0",
+        "[0:0] IS_C_INVERTED = 1'b0",
+        "[0:0] IS_D1_INVERTED = 1'b0",
+        "[0:0] IS_D2_INVERTED = 1'b0",
+        "SRTYPE = \"SYNC\""
+      ],
+      "ports": [
+        "output Q",
+        "input C",
+        "input CE",
+        "input D1",
+        "input D2",
+        "input R",
+        "input S"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DDR_CLK_EDGE : string := \"OPPOSITE_EDGE\"",
+        "INIT : bit := '0'",
+        "IS_C_INVERTED : bit := '0'",
+        "IS_D1_INVERTED : bit := '0'",
+        "IS_D2_INVERTED : bit := '0'",
+        "SRTYPE : string := \"SYNC\""
+      ],
+      "ports": [
+        "Q : out std_ulogic",
+        "C : in std_ulogic",
+        "CE : in std_ulogic",
+        "D1 : in std_ulogic",
+        "D2 : in std_ulogic",
+        "R : in std_ulogic := 'L'",
+        "S : in std_ulogic := 'L'"
+      ]
+    }
+  },
+  "ODELAYE2": {
+    "verilog": {
+      "parameters": [
+        "CINVCTRL_SEL = \"FALSE\"",
+        "DELAY_SRC = \"ODATAIN\"",
+        "HIGH_PERFORMANCE_MODE = \"FALSE\"",
+        "[0:0] IS_C_INVERTED = 1'b0",
+        "[0:0] IS_ODATAIN_INVERTED = 1'b0",
+        "ODELAY_TYPE = \"FIXED\"",
+        "integer ODELAY_VALUE = 0",
+        "PIPE_SEL = \"FALSE\"",
+        "real REFCLK_FREQUENCY = 200.0",
+        "SIGNAL_PATTERN = \"DATA\""
+      ],
+      "ports": [
+        "output [4:0] CNTVALUEOUT",
+        "output DATAOUT",
+        "input C",
+        "input CE",
+        "input CINVCTRL",
+        "input CLKIN",
+        "input [4:0] CNTVALUEIN",
+        "input INC",
+        "input LD",
+        "input LDPIPEEN",
+        "input ODATAIN",
+        "input REGRST"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "CINVCTRL_SEL : string := \"FALSE\"",
+        "DELAY_SRC : string := \"ODATAIN\"",
+        "HIGH_PERFORMANCE_MODE : string := \"FALSE\"",
+        "IS_C_INVERTED : bit := '0'",
+        "IS_ODATAIN_INVERTED : bit := '0'",
+        "ODELAY_TYPE : string := \"FIXED\"",
+        "ODELAY_VALUE : integer := 0",
+        "PIPE_SEL : string := \"FALSE\"",
+        "REFCLK_FREQUENCY : real := 200.0",
+        "SIGNAL_PATTERN : string := \"DATA\""
+      ],
+      "ports": [
+        "CNTVALUEOUT : out std_logic_vector(4 downto 0)",
+        "DATAOUT : out std_ulogic",
+        "C : in std_ulogic",
+        "CE : in std_ulogic",
+        "CINVCTRL : in std_ulogic",
+        "CLKIN : in std_ulogic",
+        "CNTVALUEIN : in std_logic_vector(4 downto 0)",
+        "INC : in std_ulogic",
+        "LD : in std_ulogic",
+        "LDPIPEEN : in std_ulogic",
+        "ODATAIN : in std_ulogic",
+        "REGRST : in std_ulogic"
+      ]
+    }
+  },
+  "OSERDESE2": {
+    "verilog": {
+      "parameters": [
+        "DATA_RATE_OQ = \"DDR\"",
+        "DATA_RATE_TQ = \"DDR\"",
+        "integer DATA_WIDTH = 4",
+        "[0:0] INIT_OQ = 1'b0",
+        "[0:0] INIT_TQ = 1'b0",
+        "[0:0] IS_CLKDIV_INVERTED = 1'b0",
+        "[0:0] IS_CLK_INVERTED = 1'b0",
+        "[0:0] IS_D1_INVERTED = 1'b0",
+        "[0:0] IS_D2_INVERTED = 1'b0",
+        "[0:0] IS_D3_INVERTED = 1'b0",
+        "[0:0] IS_D4_INVERTED = 1'b0",
+        "[0:0] IS_D5_INVERTED = 1'b0",
+        "[0:0] IS_D6_INVERTED = 1'b0",
+        "[0:0] IS_D7_INVERTED = 1'b0",
+        "[0:0] IS_D8_INVERTED = 1'b0",
+        "[0:0] IS_T1_INVERTED = 1'b0",
+        "[0:0] IS_T2_INVERTED = 1'b0",
+        "[0:0] IS_T3_INVERTED = 1'b0",
+        "[0:0] IS_T4_INVERTED = 1'b0",
+        "SERDES_MODE = \"MASTER\"",
+        "[0:0] SRVAL_OQ = 1'b0",
+        "[0:0] SRVAL_TQ = 1'b0",
+        "TBYTE_CTL = \"FALSE\"",
+        "TBYTE_SRC = \"FALSE\"",
+        "integer TRISTATE_WIDTH = 4"
+      ],
+      "ports": [
+        "output OFB",
+        "output OQ",
+        "output SHIFTOUT1",
+        "output SHIFTOUT2",
+        "output TBYTEOUT",
+        "output TFB",
+        "output TQ",
+        "input CLK",
+        "input CLKDIV",
+        "input D1",
+        "input D2",
+        "input D3",
+        "input D4",
+        "input D5",
+        "input D6",
+        "input D7",
+        "input D8",
+        "input OCE",
+        "input RST",
+        "input SHIFTIN1",
+        "input SHIFTIN2",
+        "input T1",
+        "input T2",
+        "input T3",
+        "input T4",
+        "input TBYTEIN",
+        "input TCE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DATA_RATE_OQ : string := \"DDR\"",
+        "DATA_RATE_TQ : string := \"DDR\"",
+        "DATA_WIDTH : integer := 4",
+        "INIT_OQ : bit := '0'",
+        "INIT_TQ : bit := '0'",
+        "IS_CLKDIV_INVERTED : bit := '0'",
+        "IS_CLK_INVERTED : bit := '0'",
+        "IS_D1_INVERTED : bit := '0'",
+        "IS_D2_INVERTED : bit := '0'",
+        "IS_D3_INVERTED : bit := '0'",
+        "IS_D4_INVERTED : bit := '0'",
+        "IS_D5_INVERTED : bit := '0'",
+        "IS_D6_INVERTED : bit := '0'",
+        "IS_D7_INVERTED : bit := '0'",
+        "IS_D8_INVERTED : bit := '0'",
+        "IS_T1_INVERTED : bit := '0'",
+        "IS_T2_INVERTED : bit := '0'",
+        "IS_T3_INVERTED : bit := '0'",
+        "IS_T4_INVERTED : bit := '0'",
+        "SERDES_MODE : string := \"MASTER\"",
+        "SRVAL_OQ : bit := '0'",
+        "SRVAL_TQ : bit := '0'",
+        "TBYTE_CTL : string := \"FALSE\"",
+        "TBYTE_SRC : string := \"FALSE\"",
+        "TRISTATE_WIDTH : integer := 4"
+      ],
+      "ports": [
+        "OFB : out std_ulogic",
+        "OQ : out std_ulogic",
+        "SHIFTOUT1 : out std_ulogic",
+        "SHIFTOUT2 : out std_ulogic",
+        "TBYTEOUT : out std_ulogic",
+        "TFB : out std_ulogic",
+        "TQ : out std_ulogic",
+        "CLK : in std_ulogic",
+        "CLKDIV : in std_ulogic",
+        "D1 : in std_ulogic",
+        "D2 : in std_ulogic",
+        "D3 : in std_ulogic",
+        "D4 : in std_ulogic",
+        "D5 : in std_ulogic",
+        "D6 : in std_ulogic",
+        "D7 : in std_ulogic",
+        "D8 : in std_ulogic",
+        "OCE : in std_ulogic",
+        "RST : in std_ulogic",
+        "SHIFTIN1 : in std_ulogic",
+        "SHIFTIN2 : in std_ulogic",
+        "T1 : in std_ulogic",
+        "T2 : in std_ulogic",
+        "T3 : in std_ulogic",
+        "T4 : in std_ulogic",
+        "TBYTEIN : in std_ulogic",
+        "TCE : in std_ulogic"
+      ]
+    }
+  },
+  "OUT_FIFO": {
+    "verilog": {
+      "parameters": [
+        "integer ALMOST_EMPTY_VALUE = 1",
+        "integer ALMOST_FULL_VALUE = 1",
+        "ARRAY_MODE = \"ARRAY_MODE_8_X_4\"",
+        "OUTPUT_DISABLE = \"FALSE\"",
+        "SYNCHRONOUS_MODE = \"FALSE\""
+      ],
+      "ports": [
+        "output ALMOSTEMPTY",
+        "output ALMOSTFULL",
+        "output EMPTY",
+        "output FULL",
+        "output [3:0] Q0",
+        "output [3:0] Q1",
+        "output [3:0] Q2",
+        "output [3:0] Q3",
+        "output [3:0] Q4",
+        "output [7:0] Q5",
+        "output [7:0] Q6",
+        "output [3:0] Q7",
+        "output [3:0] Q8",
+        "output [3:0] Q9",
+        "input [7:0] D0",
+        "input [7:0] D1",
+        "input [7:0] D2",
+        "input [7:0] D3",
+        "input [7:0] D4",
+        "input [7:0] D5",
+        "input [7:0] D6",
+        "input [7:0] D7",
+        "input [7:0] D8",
+        "input [7:0] D9",
+        "input RDCLK",
+        "input RDEN",
+        "input RESET",
+        "input WRCLK",
+        "input WREN"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "ALMOST_EMPTY_VALUE : integer := 1",
+        "ALMOST_FULL_VALUE : integer := 1",
+        "ARRAY_MODE : string := \"ARRAY_MODE_8_X_4\"",
+        "OUTPUT_DISABLE : string := \"FALSE\"",
+        "SYNCHRONOUS_MODE : string := \"FALSE\""
+      ],
+      "ports": [
+        "ALMOSTEMPTY : out std_ulogic",
+        "ALMOSTFULL : out std_ulogic",
+        "EMPTY : out std_ulogic",
+        "FULL : out std_ulogic",
+        "Q0 : out std_logic_vector(3 downto 0)",
+        "Q1 : out std_logic_vector(3 downto 0)",
+        "Q2 : out std_logic_vector(3 downto 0)",
+        "Q3 : out std_logic_vector(3 downto 0)",
+        "Q4 : out std_logic_vector(3 downto 0)",
+        "Q5 : out std_logic_vector(7 downto 0)",
+        "Q6 : out std_logic_vector(7 downto 0)",
+        "Q7 : out std_logic_vector(3 downto 0)",
+        "Q8 : out std_logic_vector(3 downto 0)",
+        "Q9 : out std_logic_vector(3 downto 0)",
+        "D0 : in std_logic_vector(7 downto 0)",
+        "D1 : in std_logic_vector(7 downto 0)",
+        "D2 : in std_logic_vector(7 downto 0)",
+        "D3 : in std_logic_vector(7 downto 0)",
+        "D4 : in std_logic_vector(7 downto 0)",
+        "D5 : in std_logic_vector(7 downto 0)",
+        "D6 : in std_logic_vector(7 downto 0)",
+        "D7 : in std_logic_vector(7 downto 0)",
+        "D8 : in std_logic_vector(7 downto 0)",
+        "D9 : in std_logic_vector(7 downto 0)",
+        "RDCLK : in std_ulogic",
+        "RDEN : in std_ulogic",
+        "RESET : in std_ulogic",
+        "WRCLK : in std_ulogic",
+        "WREN : in std_ulogic"
+      ]
+    }
+  },
+  "PLLE2_ADV": {
+    "verilog": {
+      "parameters": [
+        "BANDWIDTH = \"OPTIMIZED\"",
+        "integer CLKFBOUT_MULT = 5",
+        "real CLKFBOUT_PHASE = 0.000",
+        "real CLKIN1_PERIOD = 0.000",
+        "real CLKIN2_PERIOD = 0.000",
+        "integer CLKOUT0_DIVIDE = 1",
+        "real CLKOUT0_DUTY_CYCLE = 0.500",
+        "real CLKOUT0_PHASE = 0.000",
+        "integer CLKOUT1_DIVIDE = 1",
+        "real CLKOUT1_DUTY_CYCLE = 0.500",
+        "real CLKOUT1_PHASE = 0.000",
+        "integer CLKOUT2_DIVIDE = 1",
+        "real CLKOUT2_DUTY_CYCLE = 0.500",
+        "real CLKOUT2_PHASE = 0.000",
+        "integer CLKOUT3_DIVIDE = 1",
+        "real CLKOUT3_DUTY_CYCLE = 0.500",
+        "real CLKOUT3_PHASE = 0.000",
+        "integer CLKOUT4_DIVIDE = 1",
+        "real CLKOUT4_DUTY_CYCLE = 0.500",
+        "real CLKOUT4_PHASE = 0.000",
+        "integer CLKOUT5_DIVIDE = 1",
+        "real CLKOUT5_DUTY_CYCLE = 0.500",
+        "real CLKOUT5_PHASE = 0.000",
+        "COMPENSATION = \"ZHOLD\"",
+        "integer DIVCLK_DIVIDE = 1",
+        "[0:0] IS_CLKINSEL_INVERTED = 1'b0",
+        "[0:0] IS_PWRDWN_INVERTED = 1'b0",
+        "[0:0] IS_RST_INVERTED = 1'b0",
+        "real REF_JITTER1 = 0.010",
+        "real REF_JITTER2 = 0.010",
+        "STARTUP_WAIT = \"FALSE\""
+      ],
+      "ports": [
+        "output CLKFBOUT",
+        "output CLKOUT0",
+        "output CLKOUT1",
+        "output CLKOUT2",
+        "output CLKOUT3",
+        "output CLKOUT4",
+        "output CLKOUT5",
+        "output [15:0] DO",
+        "output DRDY",
+        "output LOCKED",
+        "input CLKFBIN",
+        "input CLKIN1",
+        "input CLKIN2",
+        "input CLKINSEL",
+        "input [6:0] DADDR",
+        "input DCLK",
+        "input DEN",
+        "input [15:0] DI",
+        "input DWE",
+        "input PWRDWN",
+        "input RST"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "BANDWIDTH : string := \"OPTIMIZED\"",
+        "CLKFBOUT_MULT : integer := 5",
+        "CLKFBOUT_PHASE : real := 0.0",
+        "CLKIN1_PERIOD : real := 0.0",
+        "CLKIN2_PERIOD : real := 0.0",
+        "CLKOUT0_DIVIDE : integer := 1",
+        "CLKOUT0_DUTY_CYCLE : real := 0.5",
+        "CLKOUT0_PHASE : real := 0.0",
+        "CLKOUT1_DIVIDE : integer := 1",
+        "CLKOUT1_DUTY_CYCLE : real := 0.5",
+        "CLKOUT1_PHASE : real := 0.0",
+        "CLKOUT2_DIVIDE : integer := 1",
+        "CLKOUT2_DUTY_CYCLE : real := 0.5",
+        "CLKOUT2_PHASE : real := 0.0",
+        "CLKOUT3_DIVIDE : integer := 1",
+        "CLKOUT3_DUTY_CYCLE : real := 0.5",
+        "CLKOUT3_PHASE : real := 0.0",
+        "CLKOUT4_DIVIDE : integer := 1",
+        "CLKOUT4_DUTY_CYCLE : real := 0.5",
+        "CLKOUT4_PHASE : real := 0.0",
+        "CLKOUT5_DIVIDE : integer := 1",
+        "CLKOUT5_DUTY_CYCLE : real := 0.5",
+        "CLKOUT5_PHASE : real := 0.0",
+        "COMPENSATION : string := \"ZHOLD\"",
+        "DIVCLK_DIVIDE : integer := 1",
+        "IS_CLKINSEL_INVERTED : bit := '0'",
+        "IS_PWRDWN_INVERTED : bit := '0'",
+        "IS_RST_INVERTED : bit := '0'",
+        "REF_JITTER1 : real := 0.0",
+        "REF_JITTER2 : real := 0.0",
+        "STARTUP_WAIT : string := \"FALSE\""
+      ],
+      "ports": [
+        "CLKFBOUT : out std_ulogic := '0'",
+        "CLKOUT0 : out std_ulogic := '0'",
+        "CLKOUT1 : out std_ulogic := '0'",
+        "CLKOUT2 : out std_ulogic := '0'",
+        "CLKOUT3 : out std_ulogic := '0'",
+        "CLKOUT4 : out std_ulogic := '0'",
+        "CLKOUT5 : out std_ulogic := '0'",
+        "DO : out std_logic_vector (15 downto 0)",
+        "DRDY : out std_ulogic := '0'",
+        "LOCKED : out std_ulogic := '0'",
+        "CLKFBIN : in std_ulogic",
+        "CLKIN1 : in std_ulogic",
+        "CLKIN2 : in std_ulogic",
+        "CLKINSEL : in std_ulogic",
+        "DADDR : in std_logic_vector(6 downto 0)",
+        "DCLK : in std_ulogic",
+        "DEN : in std_ulogic",
+        "DI : in std_logic_vector(15 downto 0)",
+        "DWE : in std_ulogic",
+        "PWRDWN : in std_ulogic",
+        "RST : in std_ulogic"
+      ]
+    }
+  },
+  "PLLE2_BASE": {
+    "verilog": {
+      "parameters": [
+        "BANDWIDTH = \"OPTIMIZED\"",
+        "integer CLKFBOUT_MULT = 5",
+        "real CLKFBOUT_PHASE = 0.000",
+        "real CLKIN1_PERIOD = 0.000",
+        "integer CLKOUT0_DIVIDE = 1",
+        "real CLKOUT0_DUTY_CYCLE = 0.500",
+        "real CLKOUT0_PHASE = 0.000",
+        "integer CLKOUT1_DIVIDE = 1",
+        "real CLKOUT1_DUTY_CYCLE = 0.500",
+        "real CLKOUT1_PHASE = 0.000",
+        "integer CLKOUT2_DIVIDE = 1",
+        "real CLKOUT2_DUTY_CYCLE = 0.500",
+        "real CLKOUT2_PHASE = 0.000",
+        "integer CLKOUT3_DIVIDE = 1",
+        "real CLKOUT3_DUTY_CYCLE = 0.500",
+        "real CLKOUT3_PHASE = 0.000",
+        "integer CLKOUT4_DIVIDE = 1",
+        "real CLKOUT4_DUTY_CYCLE = 0.500",
+        "real CLKOUT4_PHASE = 0.000",
+        "integer CLKOUT5_DIVIDE = 1",
+        "real CLKOUT5_DUTY_CYCLE = 0.500",
+        "real CLKOUT5_PHASE = 0.000",
+        "integer DIVCLK_DIVIDE = 1",
+        "real REF_JITTER1 = 0.010",
+        "STARTUP_WAIT = \"FALSE\""
+      ],
+      "ports": [
+        "output CLKFBOUT",
+        "output CLKOUT0",
+        "output CLKOUT1",
+        "output CLKOUT2",
+        "output CLKOUT3",
+        "output CLKOUT4",
+        "output CLKOUT5",
+        "output LOCKED",
+        "input CLKFBIN",
+        "input CLKIN1",
+        "input PWRDWN",
+        "input RST"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "BANDWIDTH : string := \"OPTIMIZED\"",
+        "CLKFBOUT_MULT : integer := 5",
+        "CLKFBOUT_PHASE : real := 0.000",
+        "CLKIN1_PERIOD : real := 0.000",
+        "CLKOUT0_DIVIDE : integer := 1",
+        "CLKOUT0_DUTY_CYCLE : real := 0.500",
+        "CLKOUT0_PHASE : real := 0.000",
+        "CLKOUT1_DIVIDE : integer := 1",
+        "CLKOUT1_DUTY_CYCLE : real := 0.500",
+        "CLKOUT1_PHASE : real := 0.000",
+        "CLKOUT2_DIVIDE : integer := 1",
+        "CLKOUT2_DUTY_CYCLE : real := 0.500",
+        "CLKOUT2_PHASE : real := 0.000",
+        "CLKOUT3_DIVIDE : integer := 1",
+        "CLKOUT3_DUTY_CYCLE : real := 0.500",
+        "CLKOUT3_PHASE : real := 0.000",
+        "CLKOUT4_DIVIDE : integer := 1",
+        "CLKOUT4_DUTY_CYCLE : real := 0.500",
+        "CLKOUT4_PHASE : real := 0.000",
+        "CLKOUT5_DIVIDE : integer := 1",
+        "CLKOUT5_DUTY_CYCLE : real := 0.500",
+        "CLKOUT5_PHASE : real := 0.000",
+        "DIVCLK_DIVIDE : integer := 1",
+        "REF_JITTER1 : real := 0.010",
+        "STARTUP_WAIT : string := \"FALSE\""
+      ],
+      "ports": [
+        "CLKFBOUT : out std_ulogic",
+        "CLKOUT0 : out std_ulogic",
+        "CLKOUT1 : out std_ulogic",
+        "CLKOUT2 : out std_ulogic",
+        "CLKOUT3 : out std_ulogic",
+        "CLKOUT4 : out std_ulogic",
+        "CLKOUT5 : out std_ulogic",
+        "LOCKED : out std_ulogic",
+        "CLKFBIN : in std_ulogic",
+        "CLKIN1 : in std_ulogic",
+        "PWRDWN : in std_ulogic",
+        "RST : in std_ulogic"
+      ]
+    }
+  },
+  "PULLDOWN": {
+    "verilog": {
+      "parameters": [],
+      "ports": [
+        "output O"
+      ]
+    },
+    "vhdl": {
+      "generics": [],
+      "ports": [
+        "O : out std_ulogic := 'L'"
+      ]
+    }
+  },
+  "PULLUP": {
+    "verilog": {
+      "parameters": [],
+      "ports": [
+        "output O"
+      ]
+    },
+    "vhdl": {
+      "generics": [],
+      "ports": [
+        "O : out std_ulogic := 'H'"
+      ]
+    }
+  },
+  "RAM128X1D": {
+    "verilog": {
+      "parameters": [
+        "[127:0] INIT = 128'h0",
+        "[0:0] IS_WCLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output DPO",
+        "output SPO",
+        "input [6:0] A",
+        "input D",
+        "input [6:0] DPRA",
+        "input WCLK",
+        "input WE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector(127 downto 0) := X\"00000000000000000000000000000000\"",
+        "IS_WCLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "DPO : out std_ulogic",
+        "SPO : out std_ulogic",
+        "A : in std_logic_vector(6 downto 0)",
+        "D : in std_ulogic",
+        "DPRA : in std_logic_vector(6 downto 0)",
+        "WCLK : in std_ulogic",
+        "WE : in std_ulogic"
+      ]
+    }
+  },
+  "RAM128X1S": {
+    "verilog": {
+      "parameters": [
+        "[127:0] INIT = 128'h0",
+        "[0:0] IS_WCLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output O",
+        "input A0",
+        "input A1",
+        "input A2",
+        "input A3",
+        "input A4",
+        "input A5",
+        "input A6",
+        "input D",
+        "input WCLK",
+        "input WE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector(127 downto 0) := X\"00000000000000000000000000000000\"",
+        "IS_WCLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "A0 : in std_ulogic",
+        "A1 : in std_ulogic",
+        "A2 : in std_ulogic",
+        "A3 : in std_ulogic",
+        "A4 : in std_ulogic",
+        "A5 : in std_ulogic",
+        "A6 : in std_ulogic",
+        "D : in std_ulogic",
+        "WCLK : in std_ulogic",
+        "WE : in std_ulogic"
+      ]
+    }
+  },
+  "RAM256X1S": {
+    "verilog": {
+      "parameters": [
+        "[255:0] INIT = 256'h0",
+        "[0:0] IS_WCLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output O",
+        "input [7:0] A",
+        "input D",
+        "input WCLK",
+        "input WE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector(255 downto 0) := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "IS_WCLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "A : in std_logic_vector(7 downto 0)",
+        "D : in std_ulogic",
+        "WCLK : in std_ulogic",
+        "WE : in std_ulogic"
+      ]
+    }
+  },
+  "RAM32M": {
+    "verilog": {
+      "parameters": [
+        "[63:0] INIT_A = 64'h0000000000000000",
+        "[63:0] INIT_B = 64'h0000000000000000",
+        "[63:0] INIT_C = 64'h0000000000000000",
+        "[63:0] INIT_D = 64'h0000000000000000",
+        "[0:0] IS_WCLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output [1:0] DOA",
+        "output [1:0] DOB",
+        "output [1:0] DOC",
+        "output [1:0] DOD",
+        "input [4:0] ADDRA",
+        "input [4:0] ADDRB",
+        "input [4:0] ADDRC",
+        "input [4:0] ADDRD",
+        "input [1:0] DIA",
+        "input [1:0] DIB",
+        "input [1:0] DIC",
+        "input [1:0] DID",
+        "input WCLK",
+        "input WE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT_A : bit_vector(63 downto 0) := X\"0000000000000000\"",
+        "INIT_B : bit_vector(63 downto 0) := X\"0000000000000000\"",
+        "INIT_C : bit_vector(63 downto 0) := X\"0000000000000000\"",
+        "INIT_D : bit_vector(63 downto 0) := X\"0000000000000000\"",
+        "IS_WCLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "DOA : out std_logic_vector (1 downto 0)",
+        "DOB : out std_logic_vector (1 downto 0)",
+        "DOC : out std_logic_vector (1 downto 0)",
+        "DOD : out std_logic_vector (1 downto 0)",
+        "ADDRA : in std_logic_vector(4 downto 0)",
+        "ADDRB : in std_logic_vector(4 downto 0)",
+        "ADDRC : in std_logic_vector(4 downto 0)",
+        "ADDRD : in std_logic_vector(4 downto 0)",
+        "DIA : in std_logic_vector (1 downto 0)",
+        "DIB : in std_logic_vector (1 downto 0)",
+        "DIC : in std_logic_vector (1 downto 0)",
+        "DID : in std_logic_vector (1 downto 0)",
+        "WCLK : in std_ulogic",
+        "WE : in std_ulogic"
+      ]
+    }
+  },
+  "RAM32X1D": {
+    "verilog": {
+      "parameters": [
+        "[31:0] INIT = 32'h0",
+        "[0:0] IS_WCLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output DPO",
+        "output SPO",
+        "input A0",
+        "input A1",
+        "input A2",
+        "input A3",
+        "input A4",
+        "input D",
+        "input DPRA0",
+        "input DPRA1",
+        "input DPRA2",
+        "input DPRA3",
+        "input DPRA4",
+        "input WCLK",
+        "input WE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector(31 downto 0) := X\"00000000\"",
+        "IS_WCLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "DPO : out std_ulogic",
+        "SPO : out std_ulogic",
+        "A0 : in std_ulogic",
+        "A1 : in std_ulogic",
+        "A2 : in std_ulogic",
+        "A3 : in std_ulogic",
+        "A4 : in std_ulogic",
+        "D : in std_ulogic",
+        "DPRA0 : in std_ulogic",
+        "DPRA1 : in std_ulogic",
+        "DPRA2 : in std_ulogic",
+        "DPRA3 : in std_ulogic",
+        "DPRA4 : in std_ulogic",
+        "WCLK : in std_ulogic",
+        "WE : in std_ulogic"
+      ]
+    }
+  },
+  "RAM32X1S": {
+    "verilog": {
+      "parameters": [
+        "[31:0] INIT = 32'h0",
+        "[0:0] IS_WCLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output O",
+        "input A0",
+        "input A1",
+        "input A2",
+        "input A3",
+        "input A4",
+        "input D",
+        "input WCLK",
+        "input WE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector(31 downto 0) := X\"00000000\"",
+        "IS_WCLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "A0 : in std_ulogic",
+        "A1 : in std_ulogic",
+        "A2 : in std_ulogic",
+        "A3 : in std_ulogic",
+        "A4 : in std_ulogic",
+        "D : in std_ulogic",
+        "WCLK : in std_ulogic",
+        "WE : in std_ulogic"
+      ]
+    }
+  },
+  "RAM32X1S_1": {
+    "verilog": {
+      "parameters": [
+        "[31:0] INIT = 32'h00000000",
+        "[0:0] IS_WCLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output O",
+        "input A0",
+        "input A1",
+        "input A2",
+        "input A3",
+        "input A4",
+        "input D",
+        "input WCLK",
+        "input WE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector(31 downto 0) := X\"00000000\"",
+        "IS_WCLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "A0 : in std_ulogic",
+        "A1 : in std_ulogic",
+        "A2 : in std_ulogic",
+        "A3 : in std_ulogic",
+        "A4 : in std_ulogic",
+        "D : in std_ulogic",
+        "WCLK : in std_ulogic",
+        "WE : in std_ulogic"
+      ]
+    }
+  },
+  "RAM32X2S": {
+    "verilog": {
+      "parameters": [
+        "[31:0] INIT_00 = 32'h00000000",
+        "[31:0] INIT_01 = 32'h00000000",
+        "[0:0] IS_WCLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output O0",
+        "output O1",
+        "input A0",
+        "input A1",
+        "input A2",
+        "input A3",
+        "input A4",
+        "input D0",
+        "input D1",
+        "input WCLK",
+        "input WE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT_00 : bit_vector(31 downto 0) := X\"00000000\"",
+        "INIT_01 : bit_vector(31 downto 0) := X\"00000000\"",
+        "IS_WCLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "O0 : out std_ulogic",
+        "O1 : out std_ulogic",
+        "A0 : in std_ulogic",
+        "A1 : in std_ulogic",
+        "A2 : in std_ulogic",
+        "A3 : in std_ulogic",
+        "A4 : in std_ulogic",
+        "D0 : in std_ulogic",
+        "D1 : in std_ulogic",
+        "WCLK : in std_ulogic",
+        "WE : in std_ulogic"
+      ]
+    }
+  },
+  "RAM64M": {
+    "verilog": {
+      "parameters": [
+        "[63:0] INIT_A = 64'h0000000000000000",
+        "[63:0] INIT_B = 64'h0000000000000000",
+        "[63:0] INIT_C = 64'h0000000000000000",
+        "[63:0] INIT_D = 64'h0000000000000000",
+        "[0:0] IS_WCLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output DOA",
+        "output DOB",
+        "output DOC",
+        "output DOD",
+        "input [5:0] ADDRA",
+        "input [5:0] ADDRB",
+        "input [5:0] ADDRC",
+        "input [5:0] ADDRD",
+        "input DIA",
+        "input DIB",
+        "input DIC",
+        "input DID",
+        "input WCLK",
+        "input WE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT_A : bit_vector(63 downto 0) := X\"0000000000000000\"",
+        "INIT_B : bit_vector(63 downto 0) := X\"0000000000000000\"",
+        "INIT_C : bit_vector(63 downto 0) := X\"0000000000000000\"",
+        "INIT_D : bit_vector(63 downto 0) := X\"0000000000000000\"",
+        "IS_WCLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "DOA : out std_ulogic",
+        "DOB : out std_ulogic",
+        "DOC : out std_ulogic",
+        "DOD : out std_ulogic",
+        "ADDRA : in std_logic_vector(5 downto 0)",
+        "ADDRB : in std_logic_vector(5 downto 0)",
+        "ADDRC : in std_logic_vector(5 downto 0)",
+        "ADDRD : in std_logic_vector(5 downto 0)",
+        "DIA : in std_ulogic",
+        "DIB : in std_ulogic",
+        "DIC : in std_ulogic",
+        "DID : in std_ulogic",
+        "WCLK : in std_ulogic",
+        "WE : in std_ulogic"
+      ]
+    }
+  },
+  "RAM64X1D": {
+    "verilog": {
+      "parameters": [
+        "[63:0] INIT = 64'h0",
+        "[0:0] IS_WCLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output DPO",
+        "output SPO",
+        "input A0",
+        "input A1",
+        "input A2",
+        "input A3",
+        "input A4",
+        "input A5",
+        "input D",
+        "input DPRA0",
+        "input DPRA1",
+        "input DPRA2",
+        "input DPRA3",
+        "input DPRA4",
+        "input DPRA5",
+        "input WCLK",
+        "input WE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector(63 downto 0) := X\"0000000000000000\"",
+        "IS_WCLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "DPO : out std_ulogic",
+        "SPO : out std_ulogic",
+        "A0 : in std_ulogic",
+        "A1 : in std_ulogic",
+        "A2 : in std_ulogic",
+        "A3 : in std_ulogic",
+        "A4 : in std_ulogic",
+        "A5 : in std_ulogic",
+        "D : in std_ulogic",
+        "DPRA0 : in std_ulogic",
+        "DPRA1 : in std_ulogic",
+        "DPRA2 : in std_ulogic",
+        "DPRA3 : in std_ulogic",
+        "DPRA4 : in std_ulogic",
+        "DPRA5 : in std_ulogic",
+        "WCLK : in std_ulogic",
+        "WE : in std_ulogic"
+      ]
+    }
+  },
+  "RAM64X1S": {
+    "verilog": {
+      "parameters": [
+        "[63:0] INIT = 64'h0",
+        "[0:0] IS_WCLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output O",
+        "input A0",
+        "input A1",
+        "input A2",
+        "input A3",
+        "input A4",
+        "input A5",
+        "input D",
+        "input WCLK",
+        "input WE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector(63 downto 0) := X\"0000000000000000\"",
+        "IS_WCLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "A0 : in std_ulogic",
+        "A1 : in std_ulogic",
+        "A2 : in std_ulogic",
+        "A3 : in std_ulogic",
+        "A4 : in std_ulogic",
+        "A5 : in std_ulogic",
+        "D : in std_ulogic",
+        "WCLK : in std_ulogic",
+        "WE : in std_ulogic"
+      ]
+    }
+  },
+  "RAM64X1S_1": {
+    "verilog": {
+      "parameters": [
+        "[63:0] INIT = 64'h0000000000000000",
+        "[0:0] IS_WCLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output O",
+        "input A0",
+        "input A1",
+        "input A2",
+        "input A3",
+        "input A4",
+        "input A5",
+        "input D",
+        "input WCLK",
+        "input WE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector(63 downto 0) := X\"0000000000000000\"",
+        "IS_WCLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "A0 : in std_ulogic",
+        "A1 : in std_ulogic",
+        "A2 : in std_ulogic",
+        "A3 : in std_ulogic",
+        "A4 : in std_ulogic",
+        "A5 : in std_ulogic",
+        "D : in std_ulogic",
+        "WCLK : in std_ulogic",
+        "WE : in std_ulogic"
+      ]
+    }
+  },
+  "RAMB18E1": {
+    "verilog": {
+      "parameters": [
+        "integer DOA_REG = 0",
+        "integer DOB_REG = 0",
+        "[255:0] INITP_00 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_01 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_02 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_03 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_04 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_05 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_06 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_07 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_00 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_01 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_02 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_03 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_04 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_05 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_06 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_07 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_08 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_09 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_0A = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_0B = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_0C = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_0D = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_0E = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_0F = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_10 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_11 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_12 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_13 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_14 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_15 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_16 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_17 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_18 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_19 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_1A = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_1B = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_1C = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_1D = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_1E = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_1F = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_20 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_21 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_22 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_23 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_24 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_25 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_26 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_27 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_28 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_29 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_2A = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_2B = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_2C = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_2D = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_2E = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_2F = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_30 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_31 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_32 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_33 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_34 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_35 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_36 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_37 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_38 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_39 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_3A = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_3B = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_3C = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_3D = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_3E = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_3F = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[17:0] INIT_A = 18'h0",
+        "[17:0] INIT_B = 18'h0",
+        "INIT_FILE = \"NONE\"",
+        "IS_CLKARDCLK_INVERTED = 1'b0",
+        "IS_CLKBWRCLK_INVERTED = 1'b0",
+        "IS_ENARDEN_INVERTED = 1'b0",
+        "IS_ENBWREN_INVERTED = 1'b0",
+        "IS_RSTRAMARSTRAM_INVERTED = 1'b0",
+        "IS_RSTRAMB_INVERTED = 1'b0",
+        "IS_RSTREGARSTREG_INVERTED = 1'b0",
+        "IS_RSTREGB_INVERTED = 1'b0",
+        "RAM_MODE = \"TDP\"",
+        "RDADDR_COLLISION_HWCONFIG = \"DELAYED_WRITE\"",
+        "integer READ_WIDTH_A = 0",
+        "integer READ_WIDTH_B = 0",
+        "RSTREG_PRIORITY_A = \"RSTREG\"",
+        "RSTREG_PRIORITY_B = \"RSTREG\"",
+        "SIM_COLLISION_CHECK = \"ALL\"",
+        "SIM_DEVICE = \"7SERIES\"",
+        "[17:0] SRVAL_A = 18'h0",
+        "[17:0] SRVAL_B = 18'h0",
+        "WRITE_MODE_A = \"WRITE_FIRST\"",
+        "WRITE_MODE_B = \"WRITE_FIRST\"",
+        "integer WRITE_WIDTH_A = 0",
+        "integer WRITE_WIDTH_B = 0"
+      ],
+      "ports": [
+        "output [15:0] DOADO",
+        "output [15:0] DOBDO",
+        "output [1:0] DOPADOP",
+        "output [1:0] DOPBDOP",
+        "input [13:0] ADDRARDADDR",
+        "input [13:0] ADDRBWRADDR",
+        "input CLKARDCLK",
+        "input CLKBWRCLK",
+        "input [15:0] DIADI",
+        "input [15:0] DIBDI",
+        "input [1:0] DIPADIP",
+        "input [1:0] DIPBDIP",
+        "input ENARDEN",
+        "input ENBWREN",
+        "input REGCEAREGCE",
+        "input REGCEB",
+        "input RSTRAMARSTRAM",
+        "input RSTRAMB",
+        "input RSTREGARSTREG",
+        "input RSTREGB",
+        "input [1:0] WEA",
+        "input [3:0] WEBWE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DOA_REG : integer := 0",
+        "DOB_REG : integer := 0",
+        "INITP_00 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_01 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_02 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_03 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_04 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_05 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_06 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_07 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_00 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_01 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_02 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_03 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_04 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_05 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_06 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_07 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_08 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_09 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_0A : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_0B : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_0C : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_0D : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_0E : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_0F : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_10 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_11 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_12 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_13 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_14 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_15 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_16 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_17 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_18 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_19 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_1A : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_1B : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_1C : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_1D : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_1E : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_1F : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_20 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_21 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_22 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_23 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_24 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_25 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_26 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_27 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_28 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_29 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_2A : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_2B : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_2C : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_2D : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_2E : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_2F : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_30 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_31 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_32 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_33 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_34 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_35 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_36 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_37 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_38 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_39 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_3A : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_3B : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_3C : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_3D : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_3E : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_3F : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_A : bit_vector := X\"00000\"",
+        "INIT_B : bit_vector := X\"00000\"",
+        "INIT_FILE : string := \"NONE\"",
+        "IS_CLKARDCLK_INVERTED : bit := '0'",
+        "IS_CLKBWRCLK_INVERTED : bit := '0'",
+        "IS_ENARDEN_INVERTED : bit := '0'",
+        "IS_ENBWREN_INVERTED : bit := '0'",
+        "IS_RSTRAMARSTRAM_INVERTED : bit := '0'",
+        "IS_RSTRAMB_INVERTED : bit := '0'",
+        "IS_RSTREGARSTREG_INVERTED : bit := '0'",
+        "IS_RSTREGB_INVERTED : bit := '0'",
+        "RAM_MODE : string := \"TDP\"",
+        "RDADDR_COLLISION_HWCONFIG : string := \"DELAYED_WRITE\"",
+        "READ_WIDTH_A : integer := 0",
+        "READ_WIDTH_B : integer := 0",
+        "RSTREG_PRIORITY_A : string := \"RSTREG\"",
+        "RSTREG_PRIORITY_B : string := \"RSTREG\"",
+        "SIM_COLLISION_CHECK : string := \"ALL\"",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "SRVAL_A : bit_vector := X\"00000\"",
+        "SRVAL_B : bit_vector := X\"00000\"",
+        "WRITE_MODE_A : string := \"WRITE_FIRST\"",
+        "WRITE_MODE_B : string := \"WRITE_FIRST\"",
+        "WRITE_WIDTH_A : integer := 0",
+        "WRITE_WIDTH_B : integer := 0"
+      ],
+      "ports": [
+        "DOADO : out std_logic_vector(15 downto 0)",
+        "DOBDO : out std_logic_vector(15 downto 0)",
+        "DOPADOP : out std_logic_vector(1 downto 0)",
+        "DOPBDOP : out std_logic_vector(1 downto 0)",
+        "ADDRARDADDR : in std_logic_vector(13 downto 0)",
+        "ADDRBWRADDR : in std_logic_vector(13 downto 0)",
+        "CLKARDCLK : in std_ulogic",
+        "CLKBWRCLK : in std_ulogic",
+        "DIADI : in std_logic_vector(15 downto 0)",
+        "DIBDI : in std_logic_vector(15 downto 0)",
+        "DIPADIP : in std_logic_vector(1 downto 0)",
+        "DIPBDIP : in std_logic_vector(1 downto 0)",
+        "ENARDEN : in std_ulogic",
+        "ENBWREN : in std_ulogic",
+        "REGCEAREGCE : in std_ulogic",
+        "REGCEB : in std_ulogic",
+        "RSTRAMARSTRAM : in std_ulogic",
+        "RSTRAMB : in std_ulogic",
+        "RSTREGARSTREG : in std_ulogic",
+        "RSTREGB : in std_ulogic",
+        "WEA : in std_logic_vector(1 downto 0)",
+        "WEBWE : in std_logic_vector(3 downto 0)"
+      ]
+    }
+  },
+  "RAMB36E1": {
+    "verilog": {
+      "parameters": [
+        "integer DOA_REG = 0",
+        "integer DOB_REG = 0",
+        "EN_ECC_READ = \"FALSE\"",
+        "EN_ECC_WRITE = \"FALSE\"",
+        "[255:0] INITP_00 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_01 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_02 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_03 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_04 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_05 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_06 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_07 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_08 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_09 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_0A = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_0B = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_0C = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_0D = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_0E = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INITP_0F = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_00 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_01 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_02 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_03 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_04 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_05 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_06 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_07 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_08 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_09 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_0A = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_0B = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_0C = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_0D = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_0E = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_0F = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_10 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_11 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_12 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_13 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_14 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_15 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_16 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_17 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_18 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_19 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_1A = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_1B = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_1C = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_1D = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_1E = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_1F = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_20 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_21 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_22 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_23 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_24 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_25 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_26 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_27 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_28 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_29 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_2A = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_2B = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_2C = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_2D = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_2E = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_2F = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_30 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_31 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_32 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_33 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_34 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_35 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_36 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_37 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_38 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_39 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_3A = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_3B = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_3C = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_3D = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_3E = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_3F = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_40 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_41 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_42 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_43 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_44 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_45 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_46 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_47 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_48 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_49 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_4A = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_4B = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_4C = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_4D = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_4E = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_4F = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_50 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_51 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_52 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_53 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_54 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_55 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_56 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_57 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_58 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_59 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_5A = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_5B = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_5C = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_5D = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_5E = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_5F = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_60 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_61 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_62 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_63 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_64 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_65 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_66 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_67 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_68 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_69 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_6A = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_6B = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_6C = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_6D = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_6E = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_6F = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_70 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_71 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_72 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_73 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_74 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_75 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_76 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_77 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_78 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_79 = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_7A = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_7B = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_7C = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_7D = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_7E = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[255:0] INIT_7F = 256'h0000000000000000000000000000000000000000000000000000000000000000",
+        "[35:0] INIT_A = 36'h0",
+        "[35:0] INIT_B = 36'h0",
+        "INIT_FILE = \"NONE\"",
+        "IS_CLKARDCLK_INVERTED = 1'b0",
+        "IS_CLKBWRCLK_INVERTED = 1'b0",
+        "IS_ENARDEN_INVERTED = 1'b0",
+        "IS_ENBWREN_INVERTED = 1'b0",
+        "IS_RSTRAMARSTRAM_INVERTED = 1'b0",
+        "IS_RSTRAMB_INVERTED = 1'b0",
+        "IS_RSTREGARSTREG_INVERTED = 1'b0",
+        "IS_RSTREGB_INVERTED = 1'b0",
+        "RAM_EXTENSION_A = \"NONE\"",
+        "RAM_EXTENSION_B = \"NONE\"",
+        "RAM_MODE = \"TDP\"",
+        "RDADDR_COLLISION_HWCONFIG = \"DELAYED_WRITE\"",
+        "integer READ_WIDTH_A = 0",
+        "integer READ_WIDTH_B = 0",
+        "RSTREG_PRIORITY_A = \"RSTREG\"",
+        "RSTREG_PRIORITY_B = \"RSTREG\"",
+        "SIM_COLLISION_CHECK = \"ALL\"",
+        "SIM_DEVICE = \"7SERIES\"",
+        "[35:0] SRVAL_A = 36'h0",
+        "[35:0] SRVAL_B = 36'h0",
+        "WRITE_MODE_A = \"WRITE_FIRST\"",
+        "WRITE_MODE_B = \"WRITE_FIRST\"",
+        "integer WRITE_WIDTH_A = 0",
+        "integer WRITE_WIDTH_B = 0"
+      ],
+      "ports": [
+        "output CASCADEOUTA",
+        "output CASCADEOUTB",
+        "output DBITERR",
+        "output [31:0] DOADO",
+        "output [31:0] DOBDO",
+        "output [3:0] DOPADOP",
+        "output [3:0] DOPBDOP",
+        "output [7:0] ECCPARITY",
+        "output [8:0] RDADDRECC",
+        "output SBITERR",
+        "input [15:0] ADDRARDADDR",
+        "input [15:0] ADDRBWRADDR",
+        "input CASCADEINA",
+        "input CASCADEINB",
+        "input CLKARDCLK",
+        "input CLKBWRCLK",
+        "input [31:0] DIADI",
+        "input [31:0] DIBDI",
+        "input [3:0] DIPADIP",
+        "input [3:0] DIPBDIP",
+        "input ENARDEN",
+        "input ENBWREN",
+        "input INJECTDBITERR",
+        "input INJECTSBITERR",
+        "input REGCEAREGCE",
+        "input REGCEB",
+        "input RSTRAMARSTRAM",
+        "input RSTRAMB",
+        "input RSTREGARSTREG",
+        "input RSTREGB",
+        "input [3:0] WEA",
+        "input [7:0] WEBWE"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "DOA_REG : integer := 0",
+        "DOB_REG : integer := 0",
+        "EN_ECC_READ : boolean := FALSE",
+        "EN_ECC_WRITE : boolean := FALSE",
+        "INITP_00 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_01 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_02 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_03 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_04 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_05 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_06 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_07 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_08 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_09 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_0A : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_0B : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_0C : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_0D : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_0E : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INITP_0F : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_00 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_01 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_02 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_03 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_04 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_05 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_06 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_07 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_08 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_09 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_0A : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_0B : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_0C : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_0D : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_0E : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_0F : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_10 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_11 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_12 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_13 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_14 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_15 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_16 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_17 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_18 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_19 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_1A : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_1B : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_1C : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_1D : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_1E : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_1F : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_20 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_21 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_22 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_23 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_24 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_25 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_26 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_27 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_28 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_29 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_2A : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_2B : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_2C : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_2D : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_2E : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_2F : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_30 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_31 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_32 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_33 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_34 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_35 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_36 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_37 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_38 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_39 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_3A : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_3B : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_3C : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_3D : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_3E : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_3F : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_40 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_41 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_42 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_43 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_44 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_45 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_46 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_47 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_48 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_49 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_4A : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_4B : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_4C : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_4D : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_4E : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_4F : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_50 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_51 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_52 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_53 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_54 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_55 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_56 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_57 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_58 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_59 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_5A : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_5B : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_5C : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_5D : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_5E : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_5F : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_60 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_61 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_62 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_63 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_64 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_65 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_66 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_67 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_68 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_69 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_6A : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_6B : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_6C : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_6D : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_6E : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_6F : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_70 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_71 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_72 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_73 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_74 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_75 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_76 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_77 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_78 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_79 : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_7A : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_7B : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_7C : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_7D : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_7E : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_7F : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        "INIT_A : bit_vector := X\"000000000\"",
+        "INIT_B : bit_vector := X\"000000000\"",
+        "INIT_FILE : string := \"NONE\"",
+        "IS_CLKARDCLK_INVERTED : bit := '0'",
+        "IS_CLKBWRCLK_INVERTED : bit := '0'",
+        "IS_ENARDEN_INVERTED : bit := '0'",
+        "IS_ENBWREN_INVERTED : bit := '0'",
+        "IS_RSTRAMARSTRAM_INVERTED : bit := '0'",
+        "IS_RSTRAMB_INVERTED : bit := '0'",
+        "IS_RSTREGARSTREG_INVERTED : bit := '0'",
+        "IS_RSTREGB_INVERTED : bit := '0'",
+        "RAM_EXTENSION_A : string := \"NONE\"",
+        "RAM_EXTENSION_B : string := \"NONE\"",
+        "RAM_MODE : string := \"TDP\"",
+        "RDADDR_COLLISION_HWCONFIG : string := \"DELAYED_WRITE\"",
+        "READ_WIDTH_A : integer := 0",
+        "READ_WIDTH_B : integer := 0",
+        "RSTREG_PRIORITY_A : string := \"RSTREG\"",
+        "RSTREG_PRIORITY_B : string := \"RSTREG\"",
+        "SIM_COLLISION_CHECK : string := \"ALL\"",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "SRVAL_A : bit_vector := X\"000000000\"",
+        "SRVAL_B : bit_vector := X\"000000000\"",
+        "WRITE_MODE_A : string := \"WRITE_FIRST\"",
+        "WRITE_MODE_B : string := \"WRITE_FIRST\"",
+        "WRITE_WIDTH_A : integer := 0",
+        "WRITE_WIDTH_B : integer := 0"
+      ],
+      "ports": [
+        "CASCADEOUTA : out std_ulogic",
+        "CASCADEOUTB : out std_ulogic",
+        "DBITERR : out std_ulogic",
+        "DOADO : out std_logic_vector(31 downto 0)",
+        "DOBDO : out std_logic_vector(31 downto 0)",
+        "DOPADOP : out std_logic_vector(3 downto 0)",
+        "DOPBDOP : out std_logic_vector(3 downto 0)",
+        "ECCPARITY : out std_logic_vector(7 downto 0)",
+        "RDADDRECC : out std_logic_vector(8 downto 0)",
+        "SBITERR : out std_ulogic",
+        "ADDRARDADDR : in std_logic_vector(15 downto 0)",
+        "ADDRBWRADDR : in std_logic_vector(15 downto 0)",
+        "CASCADEINA : in std_ulogic",
+        "CASCADEINB : in std_ulogic",
+        "CLKARDCLK : in std_ulogic",
+        "CLKBWRCLK : in std_ulogic",
+        "DIADI : in std_logic_vector(31 downto 0)",
+        "DIBDI : in std_logic_vector(31 downto 0)",
+        "DIPADIP : in std_logic_vector(3 downto 0)",
+        "DIPBDIP : in std_logic_vector(3 downto 0)",
+        "ENARDEN : in std_ulogic",
+        "ENBWREN : in std_ulogic",
+        "INJECTDBITERR : in std_ulogic",
+        "INJECTSBITERR : in std_ulogic",
+        "REGCEAREGCE : in std_ulogic",
+        "REGCEB : in std_ulogic",
+        "RSTRAMARSTRAM : in std_ulogic",
+        "RSTRAMB : in std_ulogic",
+        "RSTREGARSTREG : in std_ulogic",
+        "RSTREGB : in std_ulogic",
+        "WEA : in std_logic_vector(3 downto 0)",
+        "WEBWE : in std_logic_vector(7 downto 0)"
+      ]
+    }
+  },
+  "ROM128X1": {
+    "verilog": {
+      "parameters": [
+        "[127:0] INIT = 128'h00000000000000000000000000000000"
+      ],
+      "ports": [
+        "output O",
+        "input A0",
+        "input A1",
+        "input A2",
+        "input A3",
+        "input A4",
+        "input A5",
+        "input A6"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector := X\"00000000000000000000000000000000\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "A0 : in std_ulogic",
+        "A1 : in std_ulogic",
+        "A2 : in std_ulogic",
+        "A3 : in std_ulogic",
+        "A4 : in std_ulogic",
+        "A5 : in std_ulogic",
+        "A6 : in std_ulogic"
+      ]
+    }
+  },
+  "ROM256X1": {
+    "verilog": {
+      "parameters": [
+        "[255:0] INIT = 256'h0000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "ports": [
+        "output O",
+        "input A0",
+        "input A1",
+        "input A2",
+        "input A3",
+        "input A4",
+        "input A5",
+        "input A6",
+        "input A7"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector := X\"0000000000000000000000000000000000000000000000000000000000000000\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "A0 : in std_ulogic",
+        "A1 : in std_ulogic",
+        "A2 : in std_ulogic",
+        "A3 : in std_ulogic",
+        "A4 : in std_ulogic",
+        "A5 : in std_ulogic",
+        "A6 : in std_ulogic",
+        "A7 : in std_ulogic"
+      ]
+    }
+  },
+  "ROM32X1": {
+    "verilog": {
+      "parameters": [
+        "[31:0] INIT = 32'h00000000"
+      ],
+      "ports": [
+        "output O",
+        "input A0",
+        "input A1",
+        "input A2",
+        "input A3",
+        "input A4"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector := X\"00000000\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "A0 : in std_ulogic",
+        "A1 : in std_ulogic",
+        "A2 : in std_ulogic",
+        "A3 : in std_ulogic",
+        "A4 : in std_ulogic"
+      ]
+    }
+  },
+  "ROM64X1": {
+    "verilog": {
+      "parameters": [
+        "[63:0] INIT = 64'h0000000000000000"
+      ],
+      "ports": [
+        "output O",
+        "input A0",
+        "input A1",
+        "input A2",
+        "input A3",
+        "input A4",
+        "input A5"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector := X\"0000000000000000\""
+      ],
+      "ports": [
+        "O : out std_ulogic",
+        "A0 : in std_ulogic",
+        "A1 : in std_ulogic",
+        "A2 : in std_ulogic",
+        "A3 : in std_ulogic",
+        "A4 : in std_ulogic",
+        "A5 : in std_ulogic"
+      ]
+    }
+  },
+  "SRL16E": {
+    "verilog": {
+      "parameters": [
+        "[15:0] INIT = 16'h0000",
+        "[0:0] IS_CLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output Q",
+        "input A0",
+        "input A1",
+        "input A2",
+        "input A3",
+        "input CE",
+        "input CLK",
+        "input D"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector := X\"0000\"",
+        "IS_CLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "Q : out STD_ULOGIC",
+        "A0 : in STD_ULOGIC",
+        "A1 : in STD_ULOGIC",
+        "A2 : in STD_ULOGIC",
+        "A3 : in STD_ULOGIC",
+        "CE : in STD_ULOGIC",
+        "CLK : in STD_ULOGIC",
+        "D : in STD_ULOGIC"
+      ]
+    }
+  },
+  "SRLC32E": {
+    "verilog": {
+      "parameters": [
+        "[31:0] INIT = 32'h00000000",
+        "[0:0] IS_CLK_INVERTED = 1'b0"
+      ],
+      "ports": [
+        "output Q",
+        "output Q31",
+        "input [4:0] A",
+        "input CE",
+        "input CLK",
+        "input D"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT : bit_vector := X\"00000000\"",
+        "IS_CLK_INVERTED : bit := '0'"
+      ],
+      "ports": [
+        "Q : out STD_ULOGIC",
+        "Q31 : out STD_ULOGIC",
+        "A : in STD_LOGIC_VECTOR (4 downto 0) := \"00000\"",
+        "CE : in STD_ULOGIC",
+        "CLK : in STD_ULOGIC",
+        "D : in STD_ULOGIC"
+      ]
+    }
+  },
+  "STARTUPE2": {
+    "verilog": {
+      "parameters": [
+        "PROG_USR = \"FALSE\"",
+        "real SIM_CCLK_FREQ = 0.0"
+      ],
+      "ports": [
+        "output CFGCLK",
+        "output CFGMCLK",
+        "output EOS",
+        "output PREQ",
+        "input CLK",
+        "input GSR",
+        "input GTS",
+        "input KEYCLEARB",
+        "input PACK",
+        "input USRCCLKO",
+        "input USRCCLKTS",
+        "input USRDONEO",
+        "input USRDONETS"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "PROG_USR : string := \"FALSE\"",
+        "SIM_CCLK_FREQ : real := 0.0"
+      ],
+      "ports": [
+        "CFGCLK : out std_ulogic",
+        "CFGMCLK : out std_ulogic",
+        "EOS : out std_ulogic",
+        "PREQ : out std_ulogic",
+        "CLK : in std_ulogic",
+        "GSR : in std_ulogic",
+        "GTS : in std_ulogic",
+        "KEYCLEARB : in std_ulogic",
+        "PACK : in std_ulogic",
+        "USRCCLKO : in std_ulogic",
+        "USRCCLKTS : in std_ulogic",
+        "USRDONEO : in std_ulogic",
+        "USRDONETS : in std_ulogic"
+      ]
+    }
+  },
+  "USR_ACCESSE2": {
+    "verilog": {
+      "parameters": [],
+      "ports": [
+        "output CFGCLK",
+        "output [31:0] DATA",
+        "output DATAVALID"
+      ]
+    },
+    "vhdl": {
+      "generics": [],
+      "ports": [
+        "CFGCLK : out std_ulogic",
+        "DATA : out std_logic_vector(31 downto 0)",
+        "DATAVALID : out std_ulogic"
+      ]
+    }
+  },
+  "XADC": {
+    "verilog": {
+      "parameters": [
+        "[15:0] INIT_40 = 16'h0",
+        "[15:0] INIT_41 = 16'h0",
+        "[15:0] INIT_42 = 16'h0800",
+        "[15:0] INIT_43 = 16'h0",
+        "[15:0] INIT_44 = 16'h0",
+        "[15:0] INIT_45 = 16'h0",
+        "[15:0] INIT_46 = 16'h0",
+        "[15:0] INIT_47 = 16'h0",
+        "[15:0] INIT_48 = 16'h0",
+        "[15:0] INIT_49 = 16'h0",
+        "[15:0] INIT_4A = 16'h0",
+        "[15:0] INIT_4B = 16'h0",
+        "[15:0] INIT_4C = 16'h0",
+        "[15:0] INIT_4D = 16'h0",
+        "[15:0] INIT_4E = 16'h0",
+        "[15:0] INIT_4F = 16'h0",
+        "[15:0] INIT_50 = 16'h0",
+        "[15:0] INIT_51 = 16'h0",
+        "[15:0] INIT_52 = 16'h0",
+        "[15:0] INIT_53 = 16'h0",
+        "[15:0] INIT_54 = 16'h0",
+        "[15:0] INIT_55 = 16'h0",
+        "[15:0] INIT_56 = 16'h0",
+        "[15:0] INIT_57 = 16'h0",
+        "[15:0] INIT_58 = 16'h0",
+        "[15:0] INIT_59 = 16'h0",
+        "[15:0] INIT_5A = 16'h0",
+        "[15:0] INIT_5B = 16'h0",
+        "[15:0] INIT_5C = 16'h0",
+        "[15:0] INIT_5D = 16'h0",
+        "[15:0] INIT_5E = 16'h0",
+        "[15:0] INIT_5F = 16'h0",
+        "IS_CONVSTCLK_INVERTED = 1'b0",
+        "IS_DCLK_INVERTED = 1'b0",
+        "SIM_DEVICE = \"7SERIES\"",
+        "SIM_MONITOR_FILE = \"design.txt\""
+      ],
+      "ports": [
+        "output [7:0] ALM",
+        "output BUSY",
+        "output [4:0] CHANNEL",
+        "output [15:0] DO",
+        "output DRDY",
+        "output EOC",
+        "output EOS",
+        "output JTAGBUSY",
+        "output JTAGLOCKED",
+        "output JTAGMODIFIED",
+        "output [4:0] MUXADDR",
+        "output OT",
+        "input CONVST",
+        "input CONVSTCLK",
+        "input [6:0] DADDR",
+        "input DCLK",
+        "input DEN",
+        "input [15:0] DI",
+        "input DWE",
+        "input RESET",
+        "input [15:0] VAUXN",
+        "input [15:0] VAUXP",
+        "input VN",
+        "input VP"
+      ]
+    },
+    "vhdl": {
+      "generics": [
+        "INIT_40 : bit_vector := X\"0000\"",
+        "INIT_41 : bit_vector := X\"0000\"",
+        "INIT_42 : bit_vector := X\"0800\"",
+        "INIT_43 : bit_vector := X\"0000\"",
+        "INIT_44 : bit_vector := X\"0000\"",
+        "INIT_45 : bit_vector := X\"0000\"",
+        "INIT_46 : bit_vector := X\"0000\"",
+        "INIT_47 : bit_vector := X\"0000\"",
+        "INIT_48 : bit_vector := X\"0000\"",
+        "INIT_49 : bit_vector := X\"0000\"",
+        "INIT_4A : bit_vector := X\"0000\"",
+        "INIT_4B : bit_vector := X\"0000\"",
+        "INIT_4C : bit_vector := X\"0000\"",
+        "INIT_4D : bit_vector := X\"0000\"",
+        "INIT_4E : bit_vector := X\"0000\"",
+        "INIT_4F : bit_vector := X\"0000\"",
+        "INIT_50 : bit_vector := X\"0000\"",
+        "INIT_51 : bit_vector := X\"0000\"",
+        "INIT_52 : bit_vector := X\"0000\"",
+        "INIT_53 : bit_vector := X\"0000\"",
+        "INIT_54 : bit_vector := X\"0000\"",
+        "INIT_55 : bit_vector := X\"0000\"",
+        "INIT_56 : bit_vector := X\"0000\"",
+        "INIT_57 : bit_vector := X\"0000\"",
+        "INIT_58 : bit_vector := X\"0000\"",
+        "INIT_59 : bit_vector := X\"0000\"",
+        "INIT_5A : bit_vector := X\"0000\"",
+        "INIT_5B : bit_vector := X\"0000\"",
+        "INIT_5C : bit_vector := X\"0000\"",
+        "INIT_5D : bit_vector := X\"0000\"",
+        "INIT_5E : bit_vector := X\"0000\"",
+        "INIT_5F : bit_vector := X\"0000\"",
+        "IS_CONVSTCLK_INVERTED : bit := '0'",
+        "IS_DCLK_INVERTED : bit := '0'",
+        "SIM_DEVICE : string := \"7SERIES\"",
+        "SIM_MONITOR_FILE : string := \"design.txt\""
+      ],
+      "ports": [
+        "ALM : out std_logic_vector(7 downto 0)",
+        "BUSY : out std_ulogic",
+        "CHANNEL : out std_logic_vector(4 downto 0)",
+        "DO : out std_logic_vector(15 downto 0)",
+        "DRDY : out std_ulogic",
+        "EOC : out std_ulogic",
+        "EOS : out std_ulogic",
+        "JTAGBUSY : out std_ulogic",
+        "JTAGLOCKED : out std_ulogic",
+        "JTAGMODIFIED : out std_ulogic",
+        "MUXADDR : out std_logic_vector(4 downto 0)",
+        "OT : out std_ulogic",
+        "CONVST : in std_ulogic",
+        "CONVSTCLK : in std_ulogic",
+        "DADDR : in std_logic_vector(6 downto 0)",
+        "DCLK : in std_ulogic",
+        "DEN : in std_ulogic",
+        "DI : in std_logic_vector(15 downto 0)",
+        "DWE : in std_ulogic",
+        "RESET : in std_ulogic",
+        "VAUXN : in std_logic_vector(15 downto 0)",
+        "VAUXP : in std_logic_vector(15 downto 0)",
+        "VN : in std_ulogic",
+        "VP : in std_ulogic"
+      ]
+    }
+  }
+}

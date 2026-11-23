@@ -4,6 +4,8 @@ export interface PortInfo {
   name: string;
   direction?: string;
   width?: string;
+  /** 声明可确定为单比特，未指定位宽的自定义类型保持未知。 */
+  scalar?: true;
   hasDefault?: boolean;
   line?: number;
 }
@@ -22,6 +24,8 @@ export interface InstanceInfo {
   module: string;
   inst: string;
   line: number;
+  /** VHDL 直接实体例化的逻辑库，省略库名前缀时为 work。 */
+  library?: string;
   /** 端口连接表，仅 parseFileDetail（信号链分析）填充 */
   connections?: PortConnection[];
   /** 例化语句收尾所在行，仅 parseFileDetail 填充 */
@@ -32,6 +36,14 @@ export interface InstanceInfo {
   start?: number;
   /** 所属 generate 词法常量环境，只在按需分析视图填充。 */
   parameterEnvironment?: ConstantValues;
+}
+
+export interface DesignUnitRange {
+  name: string;
+  architecture?: string;
+  start: number;
+  bodyStart: number;
+  end: number;
 }
 
 export interface ModuleInfo {

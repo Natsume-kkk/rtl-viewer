@@ -1,3 +1,4 @@
+import { filePathKey } from "../file-path";
 import { emptySyntaxCheckOptions, normalizePath, type SyntaxCheckOptions } from "../ipc";
 
 export function loadSyntaxOptions(folder: string): SyntaxCheckOptions {
@@ -11,6 +12,10 @@ export function loadSyntaxOptions(folder: string): SyntaxCheckOptions {
 
 export function saveSyntaxOptions(folder: string, options: SyntaxCheckOptions): void {
   localStorage.setItem(storageKey(folder), JSON.stringify(sanitize(options)));
+}
+
+export function configuredLibraries(folder: string, options: SyntaxCheckOptions): Map<string, string> {
+  return new Map(options.vhdlLibraries.map(mapping => [filePathKey(configuredPath(folder, mapping.file)), mapping.library]));
 }
 
 export function configuredPath(folder: string, path: string): string {

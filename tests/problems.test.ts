@@ -31,6 +31,44 @@ function setup() {
   return { root, panel, callbacks };
 }
 
+it("关联 GJB 和通用规则分别可筛选，外部截断只在摘要提示", () => {
+  const { root, panel } = setup();
+  panel.setBuiltins([{ ...builtin("VLG-SY-001", "synth"), relatedRuleIds: ["VLG-SY-001", "10157-R-10-4"] }]);
+  panel.finish({ ...result(), diagnostics: [], omittedDiagnostics: 9 });
+  const general = root.querySelector<HTMLInputElement>('input[data-problem-source="general"]')!;
+  general.click();
+  expect(root.querySelector(".problem-summary")!.textContent).toContain("显示 1/1 条");
+  expect(root.querySelector(".problem-summary")!.textContent).toContain("另有 9 条外部诊断已省略");
+  expect(panel.indicator.errors).toBe(0);
+});
+
+it("新增或移除同名文件时，已有分组和已展开行同步更新最短目录", () => {
+  const { root, panel } = setup();
+  const first = { ...builtin("TEST", "synth"), file: "D:\\src\\one\\top.v" };
+  panel.setBuiltins([first]);
+  const group = root.querySelector<HTMLDetailsElement>(".problem-group")!;
+  group.open = true;
+  group.dispatchEvent(new Event("toggle"));
+  panel.setBuiltins([first, { ...first, file: "D:/src/two/top.v" }]);
+  expect(group.querySelector(".problem-location")?.textContent).toContain("top.v (one)");
+  expect(group.querySelector(".problem-group-title")?.textContent).toContain("top.v (one)");
+  panel.setBuiltins([first]);
+  expect(group.querySelector(".problem-location")?.textContent).toBe("top.v:3:1");
+});
+
+it("黑盒分组中已展开的行随工程出现同名文件更新定位", () => {
+  const { root, panel } = setup();
+  const stub = { ...builtin("TEST", "synth"), file: "D:/work/verilator/stubs/clock.sv" };
+  panel.setBuiltins([stub]);
+  const group = root.querySelector<HTMLDetailsElement>(".problem-stub-group")!;
+  group.open = true;
+  group.dispatchEvent(new Event("toggle"));
+  panel.setBuiltins([stub, { ...stub, file: "D:/src/clock.sv" }]);
+  expect(group.querySelector(".problem-location")?.textContent).toContain("clock.sv (stubs)");
+  panel.setBuiltins([stub]);
+  expect(group.querySelector(".problem-location")?.textContent).toBe("黑盒 clock.sv:3:1");
+});
+
 it("复查失败保留旧结果的过期标记，收到新结果才清除", () => {
   const { panel } = setup();
   panel.finish(result());
@@ -72,6 +110,21 @@ it("为空的检查结果按当前运行、失败、取消和完成状态更新�
   expect(empty()).toContain("本次检查未发现问题");
   panel.markStale();
   expect(empty()).not.toContain("本次检查未发现问题");
+});
+
+it("同组多条受限类型和赋值提示使用共用标题，展开保留各个对象", () => {
+  const { root, panel } = setup();
+  const first = { ...builtin("10157-R-2-8", "gjb10157"), message: "“ready”的声明使用了“logic”，触发当前 GJB 10157 的数据类型限制。" };
+  const second = { ...first, line: 6, message: "“timestamp”的声明使用了“time”，触发当前 GJB 10157 的数据类型限制。" };
+  panel.setBuiltins([first, second]);
+  const group = root.querySelector<HTMLDetailsElement>(".problem-group")!;
+  expect(group.querySelector("summary")?.textContent).toContain("GJB 10157 限制的数据类型或声明 · 2 条");
+  expect(group.querySelector("summary")?.textContent).not.toContain("ready");
+  group.open = true;
+  group.dispatchEvent(new Event("toggle"));
+  expect([...group.querySelectorAll(".problem-message")].map(row => row.textContent)).toEqual([expect.stringContaining("ready"), expect.stringContaining("timestamp")]);
+  panel.setBuiltins([second]);
+  expect(group.querySelector("summary")?.textContent).toContain("timestamp");
 });
 
 it("同一文件不同 GHDL 错误共组时使用中性标题，明细和悬停保留各自原因", () => {

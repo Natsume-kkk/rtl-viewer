@@ -1,4 +1,4 @@
-import { scanFolder, readFile, fileStates } from "../ipc";
+import { scanFolder, readFile, fileStates, type ScanIssue } from "../ipc";
 import { scanStructure, parseXci } from "../parser";
 import type { ModuleInfo, IpInfo } from "../parser";
 import type { TabManager } from "../editor/tabs";
@@ -25,18 +25,25 @@ export interface ExternalWatchContext {
   hint(message: string): void;
   markResultsStale(): void;
   onFilesChanged(): void;
+  onScanIssues?(issues: ScanIssue[]): void;
   updateStructure(path: string, content: string): void;
   rebuildIndex(): void;
   renderTree(): void;
 }
 
-export function createExternalWatcher(ctx: ExternalWatchContext): { start(): void; stop(): void } {
+export function createExternalWatcher(ctx: ExternalWatchContext): { start(issues?: ScanIssue[]): void; stop(): void } {
   let watchTimer: number | undefined;
   let watchPollCount = 0;
   let generation = 0;
   let polling: number | undefined;
   const excludedNetlists = new Map<string, number>();
   const missingFiles = new Set<string>();
+  const reloadIssues = new Map<string, ScanIssue>();
+  let scanIssues: ScanIssue[] = [];
+
+  function publishIssues(): void {
+    ctx.onScanIssues?.([...scanIssues, ...reloadIssues.values()]);
+  }
 
   function stop(): void {
     window.clearInterval(watchTimer);
@@ -45,10 +52,13 @@ export function createExternalWatcher(ctx: ExternalWatchContext): { start(): voi
     watchPollCount = 0;
     excludedNetlists.clear();
     missingFiles.clear();
+    reloadIssues.clear();
+    scanIssues = [];
   }
 
-  function start(): void {
+  function start(issues: ScanIssue[] = []): void {
     stop();
+    scanIssues = issues;
     watchTimer = window.setInterval(() => void pollExternalChanges(), 4000);
   }
 
@@ -87,8 +97,12 @@ export function createExternalWatcher(ctx: ExternalWatchContext): { start(): voi
         if (!cached) continue;
         const mtime = states[i];
         if (mtime !== null) missingFiles.delete(file);
-        if (mtime === cached.mtime) continue;
+        if (mtime === cached.mtime) {
+          if (reloadIssues.delete(file)) publishIssues();
+          continue;
+        }
         if (mtime === null) {
+          if (reloadIssues.delete(file)) publishIssues();
           if (!missingFiles.has(file) || !ctx.tabs.some(t => t.findTab(file))) {
             missingFiles.add(file);
             handleExternalDelete(file, invalidate);
@@ -100,6 +114,7 @@ export function createExternalWatcher(ctx: ExternalWatchContext): { start(): voi
           if (!current()) return;
           // 保存或另一轮重载已替换基准时，当前读盘结果不再有回填权。
           if (ctx.contents.get(file) !== cached || ctx.tabs.some(t => t.isSaving(file))) continue;
+          if (reloadIssues.delete(file)) publishIssues();
           if (ctx.structures.has(file) && isGeneratedNetlist(file, fresh.content)) {
             excludedNetlists.set(file, fresh.mtime);
             ctx.contents.delete(file); ctx.structures.delete(file);
@@ -125,6 +140,11 @@ export function createExternalWatcher(ctx: ExternalWatchContext): { start(): voi
           }
         } catch (e) {
           if (!current()) return;
+          const reason = `磁盘更新读取失败，内置检查沿用已载入内容：${String(e)}`;
+          if (reloadIssues.get(file)?.reason !== reason) {
+            reloadIssues.set(file, { file, reason });
+            publishIssues();
+          }
           console.error("reload failed:", file, e);
           ctx.hint(`未能更新 ${file}：${String(e)}`);
         }
@@ -157,6 +177,7 @@ export function createExternalWatcher(ctx: ExternalWatchContext): { start(): voi
       return;
     }
     if (!current()) return;
+    const issues = [...scan.issues ?? []];
     if (scan.issues?.length) ctx.hint(`部分目录未扫描：${scan.issues[0].file}（${scan.issues[0].reason}）`);
     const { hdl, con: userCon, isIpGenerated } = projectFiles(scan);
     let changed = false;
@@ -181,12 +202,14 @@ export function createExternalWatcher(ctx: ExternalWatchContext): { start(): voi
         const { content, encoding, mtime } = await readFile(file);
         if (!current()) return;
         if (isGeneratedNetlist(file, content)) { excludedNetlists.set(file, mtime); continue; }
+        const structure = scanStructure(content, file);
         ctx.contents.set(file, { content, encoding, mtime });
-        ctx.structures.set(file, scanStructure(content, file));
+        ctx.structures.set(file, structure);
         changed = true;
       } catch (e) {
         if (!current()) return;
         console.error("read failed:", file, e);
+        issues.push({ file, reason: String(e), hdl: true });
         ctx.hint(`文件未载入 ${file}：${String(e)}`);
       }
     }
@@ -200,6 +223,7 @@ export function createExternalWatcher(ctx: ExternalWatchContext): { start(): voi
         changed = true;
       } catch (e) {
         if (!current()) return;
+        issues.push({ file, reason: String(e) });
         console.error("xci parse failed:", file, e);
       }
     }
@@ -216,9 +240,13 @@ export function createExternalWatcher(ctx: ExternalWatchContext): { start(): voi
         ctx.contents.set(file, { content, encoding, mtime });
       } catch (e) {
         if (!current()) return;
+        issues.push({ file, reason: String(e) });
         console.error("read failed:", file, e);
       }
     }
+    scanIssues = issues;
+    for (const file of reloadIssues.keys()) if (!ctx.contents.has(file)) reloadIssues.delete(file);
+    publishIssues();
     const conSet = new Set(userCon);
     for (const file of ctx.constraints()) {
       if (!conSet.has(file) && !ctx.tabs.some((t) => t.findTab(file))) ctx.contents.delete(file);

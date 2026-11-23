@@ -59,7 +59,7 @@ it("已分类的位宽诊断仍可在 Monaco 查看完整原文", () => {
     file: "D:/project/a.sv", line: 1, column: 1, severity: "warning", ruleId: "VERILATOR-WIDTHTRUNC", source: "verilator", message,
   }], false);
   const marker = mocks.setModelMarkers.mock.calls[0][2][0];
-  expect(marker.message).toContain("要求 4 位，但常量 '8'hff' 实际为 8 位");
+  expect(marker.message).toContain("赋值目标为 4 位，右侧常量“8'hff”为 8 位，只会保留低 4 位。");
   expect(marker.message).toContain(`原始诊断：${message}`);
   expect(marker.severity).toBe(4);
 });

@@ -1,3 +1,4 @@
+import { lineTotals } from "../analysis/statistics";
 import type { FileFacts } from "../analysis/facts";
 import type { RuleDiagnostic } from "../analysis/general-rules";
 import type { SyntaxCheckResult, SyntaxDiagnostic } from "../ipc";
@@ -130,9 +131,7 @@ export class StatsPanel {
     this.scopeFilter.value = view.scope;
     this.scopeFilter.title = view.scope === "top" ? `只统计当前顶层${view.topName ? `：${view.topName}` : ""}` : "统计全部工程文件";
     this.modeFilter.value = this.viewMode;
-    const codeLines = facts.reduce((sum, item) => sum + item.statistics.codeLines, 0);
-    const commentLines = facts.reduce((sum, item) => sum + item.statistics.commentOnlyLines + item.statistics.inlineCommentLines, 0);
-    const commentDenominator = facts.reduce((sum, item) => sum + item.statistics.codeLines + item.statistics.commentOnlyLines + item.statistics.inlineCommentLines, 0);
+    const { codeLines, commentPercent } = lineTotals(facts);
     const counts = {
       modules: facts.reduce((sum, item) => sum + item.definitions.filter(definition => definition.kind !== "architecture").length, 0),
       initial: facts.reduce((sum, item) => sum + item.initialCount, 0),
@@ -147,7 +146,7 @@ export class StatsPanel {
       ["HDL 文件", done < total ? `${facts.length}/${files.length}` : files.length],
       ["设计单元", counts.modules],
       ["代码行", codeLines],
-      ["注释比例", `${commentDenominator ? Math.round(commentLines / commentDenominator * 100) : 0}%`],
+      ["注释比例", `${commentPercent}%`],
       ["内置分析", `${done}/${total}`],
     ] as const) {
       const card = document.createElement("span");
@@ -436,12 +435,11 @@ function shortFileName(file: string): string {
 }
 
 function statsTotals(view: StatsView) {
-  const commentLines = view.facts.reduce((sum, item) => sum + item.statistics.commentOnlyLines + item.statistics.inlineCommentLines, 0);
-  const commentDenominator = view.facts.reduce((sum, item) => sum + item.statistics.codeLines + item.statistics.commentOnlyLines + item.statistics.inlineCommentLines, 0);
+  const { codeLines, commentPercent } = lineTotals(view.facts);
   return {
     physicalLines: view.facts.reduce((sum, item) => sum + item.statistics.physicalLines, 0),
-    codeLines: view.facts.reduce((sum, item) => sum + item.statistics.codeLines, 0),
-    commentRatio: `${commentDenominator ? Math.round(commentLines / commentDenominator * 100) : 0}%`,
+    codeLines,
+    commentRatio: `${commentPercent}%`,
     instances: view.facts.reduce((sum, item) => sum + item.instanceCount, 0),
     issues: view.diagnostics.length,
   };

@@ -23,6 +23,7 @@ export interface ProcLocalBinding { name:string; identity:string; start:number; 
 export interface ProcInfo {
   assignments: ProcAssign[];
   boundaries: ProcBoundary[];
+  missingElse?: boolean;
   /** 敏感表与条件表达式中的信号 */
   controlSignals: string[];
   /** 赋值目标与 RHS 中的信号 */
@@ -373,6 +374,7 @@ export function parseVerilogProcess(text: string): ProcInfo {
     const exprText = text.slice(tokens[open].index + 1, tokens[close].index).trim();
     addConditionSignals(exprText);
     i = parseStmt(close + 1, end, [...conds, exprText], depth + 1);
+    if (tokens[i]?.text !== "else") info.missingElse = true;
     while (tokens[i]?.text === "else") {
       if (tokens[i + 1]?.text === "if") i = parseIf(i + 1, end, [...conds, `!(${exprText})`], depth + 1);
       else i = parseStmt(i + 1, end, [...conds, `!(${exprText})`], depth + 1);
@@ -625,7 +627,7 @@ export function parseVhdlProcess(text: string): ProcInfo {
     }
     if (tokens[i]?.text.toLowerCase() === "else") {
       i = parseSeq(i + 1, end, [...conds, ...excluded], depth + 1, new Set(["end"]));
-    }
+    } else info.missingElse = true;
     if (tokens[i]?.text.toLowerCase() === "end" && tokens[i + 1]?.text.toLowerCase() === "if") i += 2;
     if (tokens[i]?.text === ";") i++;
     return i;

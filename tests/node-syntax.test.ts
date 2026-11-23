@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -24,6 +25,15 @@ function syntaxFixture(sources: Record<string, string | Buffer>) {
   });
   return { requestId: 11, root, files, stubs: [], options: emptySyntaxCheckOptions };
 }
+
+it("纯警告超过上限后仍保留 5000 条真实诊断，不增加错误", () => {
+  const body = Array.from({ length: 5010 }, (_, i) => `wire tap_${i};`).join("\n");
+  const request = syntaxFixture({ "top.v": `module top;\n${body}\nendmodule\n` });
+  const result = runNodeSyntaxCheck(request);
+  expect(result.diagnostics).toHaveLength(5000);
+  expect(result.diagnostics.every(item => item.severity === "warning")).toBe(true);
+  expect(result.omittedDiagnostics).toBe(10);
+});
 
 it("VHDL 黑盒顶层不能屏蔽实际 Verilog 子模块的语义诊断", () => {
   const request = syntaxFixture({
@@ -70,6 +80,77 @@ it("VHDL 直接例化的厂商原语使用接口黑盒", () => {
   expect(stubs.vhdlStubs.map(stub => stub.name)).toEqual(["BUFG"]);
   const result = runNodeSyntaxCheck({ ...request, top: "top", ...stubs });
   expect(result.diagnostics.filter(item => item.severity === "error")).toEqual([]);
+});
+
+it("Verilator 使用 LUT6_2 的真实接口，并报告拼错的引脚和模块", () => {
+  const source = "module top(input [5:0] d, output q); LUT6_2 #(.INIT(64'h8)) u(.O5(),.O6(q),.I0(d[0]),.I1(d[1]),.I2(d[2]),.I3(d[3]),.I4(d[4]),.I5(d[5])); endmodule";
+  const request = syntaxFixture({ "top.sv": source });
+  const check = (text: string) => {
+    fs.writeFileSync(request.files[0], text);
+    return runNodeSyntaxCheck({ ...request, top: "top", ...buildStubs(request.files) }).diagnostics.filter(item => item.severity === "error");
+  };
+  expect(check(source)).toEqual([]);
+  expect(check(source.replace(".I5(", ".IX("))).toContainEqual(expect.objectContaining({ ruleId: "VERILATOR-PINNOTFOUND", message: expect.stringContaining("IX") }));
+  expect(check(source.replace("LUT6_2", "LUT6_20"))).toContainEqual(expect.objectContaining({ ruleId: "VERILATOR-MODMISSING" }));
+  expect(check("module top; LUT6_2 u(.own(1'b1)); endmodule module LUT6_2(input own); endmodule")).toEqual([]);
+});
+
+it("Verilator 保留工程里的未用信号告警，空原语接口不产生实现告警", () => {
+  const request = syntaxFixture({
+    "top.sv": "module top(input d, output q); wire spare_value; LUT6_2 u(.I0(d),.I1(d),.I2(d),.I3(d),.I4(d),.I5(d),.O5(),.O6(q)); endmodule",
+  });
+  const result = runNodeSyntaxCheck({ ...request, ...buildStubs(request.files) });
+  const unused = result.diagnostics.filter(item => ["VERILATOR-UNUSEDPARAM", "VERILATOR-UNDRIVEN", "VERILATOR-UNUSEDSIGNAL"].includes(item.ruleId));
+  expect(unused).toContainEqual(expect.objectContaining({ message: expect.stringContaining("spare_value") }));
+  expect(unused.every(item => path.resolve(item.file) === request.files[0])).toBe(true);
+});
+
+it("GHDL 按库检查 UNISIM 直接例化、VComponents 和同名 work 实体", () => {
+  const source = `library ieee; use ieee.std_logic_1164.all;
+library Unisim; use Unisim.VComponents.all;
+entity top is port(a : in std_logic; q, r : out std_logic); end;
+architecture rtl of top is begin
+  u: entity UNISIM.BuFg port map(I => a, O => q);
+  v: lut6_2 generic map(INIT => X"0123456789ABCDEF") port map(open, r, a, a, a, a, a, a);
+  w: entity work.BUFG port map(own_port => a);
+end;`;
+  const request = syntaxFixture({ "top.vhd": source, "local.vhd": "library ieee; use ieee.std_logic_1164.all; entity BUFG is port(own_port : in std_logic); end;" });
+  const check = (text: string) => {
+    fs.writeFileSync(request.files[0], text);
+    return runNodeSyntaxCheck({ ...request, ...buildStubs(request.files) });
+  };
+  const good = check(source);
+  expect(good.diagnostics).toEqual([]);
+  expect(good.checkedFiles).toBe(2);
+  expect(check(source.replace("I => a", "BAD_PIN => a")).diagnostics).toContainEqual(expect.objectContaining({ severity: "error", message: expect.stringMatching(/bad_pin/i) }));
+  expect(check(source.replace("v: lut6_2", "v: lut6_20")).diagnostics).toContainEqual(expect.objectContaining({ severity: "error", message: expect.stringMatching(/lut6_20/i) }));
+});
+
+it("GHDL 使用映射到 unisim 的工程实体和 VComponents 包", () => {
+  const request = syntaxFixture({
+    "top.vhd": "library unisim; use unisim.vcomponents.all; entity top is end; architecture rtl of top is begin d: entity unisim.BUFG port map(own => '1'); c: BUFG port map(own => '0'); end;",
+    "vendor.vhd": "entity BUFG is port(own: in bit); end; package VComponents is component BUFG port(own: in bit); end component; end;",
+  });
+  const vhdlLibraries = [{ file: request.files[1], library: "unisim" }];
+  const stubs = buildStubs(request.files, undefined, vhdlLibraries);
+  expect(stubs.vhdlStubs).toEqual([]);
+  expect(runNodeSyntaxCheck({ ...request, ...stubs, options: { ...request.options, vhdlLibraries } }).diagnostics).toEqual([]);
+});
+
+it("GHDL 优先使用 -P 指定的预编译 UNISIM 库", () => {
+  const request = syntaxFixture({
+    "top.vhd": "library unisim; use unisim.vcomponents.all; entity top is end; architecture rtl of top is begin u: entity unisim.BUFG port map(own => '0'); end;",
+    "vendor.vhd": "entity BUFG is port(own : in bit); end; package VComponents is end;",
+  });
+  const directory = path.join(request.root, "compiled");
+  fs.mkdirSync(directory);
+  const ghdl = path.resolve(process.env.RTL_VIEWER_TOOLS ?? "tools/windows-x64", "ghdl/bin/ghdl.exe");
+  const compiled = spawnSync(ghdl, ["-a", "--std=08", "--work=unisim", `--workdir=${directory}`, request.files[1]], { encoding: "utf8" });
+  expect(compiled.status, compiled.stderr).toBe(0);
+  const files = [request.files[0]];
+  const result = runNodeSyntaxCheck({ ...request, files, ...buildStubs(files), options: { ...request.options, ghdlArgs: [`-P${directory}`] } });
+  expect(result.diagnostics).toEqual([]);
+  expect(result.checkedFiles).toBe(1);
 });
 
 it("补充识别的原语变体不引入缺模块或端口方向错误", () => {
@@ -238,8 +319,8 @@ it.each([
   { name: "端口名错误", extension: "sv", source: "module top(input [7:0] signal); child u_child (.bad_data(signal)); endmodule\n", fixed: "module top(input [7:0] signal); child u_child (.data(signal)); endmodule\n", raw: /^Pin not found:/, expected: "端口未找到：'bad_data'" },
   { name: "无参数缺实例名", extension: "sv", source: "module top(input [7:0] signal); child (.data(signal)); endmodule\n", fixed: "module top(input [7:0] signal); child u_child (.data(signal)); endmodule\n", raw: /^Instance of module must be named/, expected: "模块例化缺少实例名" },
   { name: "变量未声明", extension: "sv", source: "module top(input signal, output reg result); always @* result = nonexistent; endmodule\n", fixed: "module top(input signal, output reg result); always @* result = signal; endmodule\n", raw: /^Can't find definition of variable:/, expected: "未找到变量 'nonexistent' 的定义" },
-  { name: "常量位宽", extension: "sv", source: "module top(output [3:0] result); assign result = 8'hff; endmodule\n", fixed: "module top(output [3:0] result); assign result = 4'hf; endmodule\n", raw: /CONST.*generates 8 bits/, expected: "ASSIGNW 的赋值右侧要求 4 位，但常量 '8'hff' 实际为 8 位" },
-  { name: "拼接位宽", extension: "sv", source: "module top(input [7:0] signal, output [3:0] result); assign result = {4'b0, signal}; endmodule\n", fixed: "module top(input [7:0] signal, output [11:0] result); assign result = {4'b0, signal}; endmodule\n", raw: /REPLICATE generates 12 bits/, expected: "ASSIGNW 的赋值右侧要求 4 位，但拼接／复制表达式实际为 12 位" },
+  { name: "常量位宽", extension: "sv", source: "module top(output [3:0] result); assign result = 8'hff; endmodule\n", fixed: "module top(output [3:0] result); assign result = 4'hf; endmodule\n", raw: /CONST.*generates 8 bits/, expected: "赋值目标为 4 位，右侧常量“8'hff”为 8 位，只会保留低 4 位。" },
+  { name: "拼接位宽", extension: "sv", source: "module top(input [7:0] signal, output [3:0] result); assign result = {4'b0, signal}; endmodule\n", fixed: "module top(input [7:0] signal, output [11:0] result); assign result = {4'b0, signal}; endmodule\n", raw: /REPLICATE generates 12 bits/, expected: "赋值目标为 4 位，右侧拼接／复制表达式为 12 位，只会保留低 4 位。" },
   { name: "选择越界", extension: "sv", source: "module top(input [7:0] signal, output result); assign result = signal[9]; endmodule\n", fixed: "module top(input [7:0] signal, output result); assign result = signal[7]; endmodule\n", raw: /^Selection index out of range:/, expected: "选择索引 9:9 超出声明范围 7:0" },
   { name: "VHDL 声明缺分号", extension: "vhd", source: "entity top is end; architecture rtl of top is\nsignal aa:bit\nbegin end;\n", fixed: "entity top is end; architecture rtl of top is\nsignal aa:bit;\nbegin end;\n", raw: /missing ";" at end of object declaration/, expected: '声明末尾缺少 ";"' },
 ])("真实后端诊断与修正后的正常路径：$name", ({ extension, source, fixed, raw, expected }) => {

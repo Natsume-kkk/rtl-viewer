@@ -1,5 +1,5 @@
-import { parseFileDetail, type HdlLang, type ModuleInfo, type ParameterInfo, type PortConnection, type PortInfo } from "../parser";
-import { stripComments } from "../parser/verilog";
+import { parseFileDetail, type HdlLang, type ParameterInfo, type PortConnection, type PortInfo } from "../parser";
+import { KEYWORDS, stripComments } from "../parser/verilog";
 import { stripVhdlComments } from "../parser/vhdl";
 import { analyzeExpression, parseVerilogProcess, parseVhdlProcess, processRanges } from "../parser/procedural";
 import { expandStaticGenerate } from "../parser/static-generate";
@@ -41,23 +41,23 @@ export interface CaseFacts {
   start: number;
   end: number;
   scope?: string;
+  processIndex?: number;
   control: string;
   hasDefault: boolean;
   fullyCovered: boolean;
   controlConstant: boolean;
   nonconstantLabel: boolean;
-  emptyDefault: boolean;
   defaultHasX: boolean;
   labels: string[];
   branches: { labels: string[]; isDefault: boolean }[];
-  defaultAssignments: { target: string; expression: string }[];
 }
 
 export interface SourceSignature {
-  kind: "delay" | "defparam" | "caseXZ" | "emptyDefault" | "nullOthers" | "bufferPort" | "declarationInit" | "openMapping" | "multiPortMapping" | "zLiteral" | "xzRelation" | "xzArithmetic" | "conditionXZ" | "absoluteInclude" | "fullCase" | "forbiddenType" | "repeatVariable" | "sensitivityPipe" | "posedge" | "negedge" | "missingWidth" | "whileConstant" | "emptyStatement" | "spacing" | "multiStatement" | "enum" | "forNonconstant" | "forOtherArithmetic" | "forReset" | "zeroLoop" | "recursiveFunction" | "taskTiming" | "functionNonblocking" | "functionGlobalAssign" | "arrayExpression";
+  kind: "delay" | "defparam" | "caseXZ" | "bufferPort" | "declarationInit" | "multiPortMapping" | "zLiteral" | "xzRelation" | "xzArithmetic" | "conditionXZ" | "absoluteInclude" | "fullCase" | "forbiddenType" | "repeatVariable" | "posedge" | "negedge" | "missingWidth" | "whileConstant" | "emptyStatement" | "spacing" | "multiStatement" | "enum" | "forNonconstant" | "forOtherArithmetic" | "forReset" | "zeroLoop" | "recursiveFunction" | "taskTiming" | "functionNonblocking" | "functionGlobalAssign" | "arrayExpression";
   line: number;
   column: number;
   text: string;
+  subject?: string;
   scope?: string;
 }
 
@@ -70,6 +70,8 @@ export interface DeclarationFacts {
   width?: string;
 }
 
+export interface AssignmentGap { target: string; line: number; guard?: string }
+
 export interface ProcessFacts {
   kind: "always" | "process";
   startLine: number;
@@ -81,11 +83,10 @@ export interface ProcessFacts {
   sensitivity: string[];
   hasResetBranch: boolean;
   resets: string[];
-  incompleteConditionalAssignment: boolean;
+  assignmentGaps: AssignmentGap[];
   missingElse: boolean;
   clocks: string[];
   eventCount: number;
-  caseCount: number;
   localVariables: string[];
   assignments: AssignmentFacts[];
   issues: string[];
@@ -113,7 +114,6 @@ export interface FileFacts {
   eofNewline: boolean;
   firstNonEmptyComment: boolean;
   definitions: DefinitionFacts[];
-  scopes: { name: string; start: number; end: number }[];
   declarations: DeclarationFacts[];
   ports: (PortInfo & { scope?: string })[];
   parameters: (ParameterInfo & { scope?: string })[];
@@ -123,7 +123,6 @@ export interface FileFacts {
   signatures: SourceSignature[];
   positionalInstanceLines: number[];
   concurrentAssignments: AssignmentFacts[];
-  instanceReads: string[];
   instanceReadSites: { name: string; line: number; scope?: string }[];
   initialCount: number;
   initialLines: number[];
@@ -142,9 +141,13 @@ export function analyzeFileFacts(file: string, content: string): FileFacts {
   const clean = language === "vhdl" ? stripVhdlComments(content) : stripComments(content);
   const starts = lineStarts(content);
   const codeAnalysis = analyzeCodeLines(content, language);
-  const modules = parseFileDetail(content, file);
-  const scopes = definitionScopes(clean, language);
-  const definitions = modules.flatMap(module => definitionFacts(module));
+  const scopes: { name: string; start: number; bodyStart: number; end: number }[] = [];
+  const definitions: DefinitionFacts[] = [];
+  const modules = parseFileDetail(content, file, ({ name, architecture, start, bodyStart, end }) => {
+    const scope = architecture ? `${name}(${architecture})` : name;
+    scopes.push({ name: identifierKey(scope, language), start, bodyStart, end });
+    definitions.push({ name: architecture ?? name, kind: language === "verilog" ? "module" : architecture ? "architecture" : "entity", line: lineAt(starts, start) });
+  });
   const processes: ProcessFacts[] = [];
   const issues: string[] = [];
   const conditionalCompilation = language === "verilog" ? /^[ \t]*`(?:ifdef|ifndef)\b/m.exec(clean) : null;
@@ -152,6 +155,14 @@ export function analyzeFileFacts(file: string, content: string): FileFacts {
   let functionTaskCount = 0;
   const initialLines: number[] = [];
   const declarations = declarationFacts(clean, language, starts, scopes);
+  if (language === "verilog") {
+    const declared = new Set(declarations.map(item => `${item.scope}|${item.name}`));
+    for (const module of modules) for (const port of module.ports) {
+      if (port.direction && !declared.has(`${module.name}|${port.name}`)) declarations.push({
+        name: port.name, kind: "other", scope: module.name, line: port.line ?? module.line, width: port.width,
+      });
+    }
+  }
   const constants = new Set([
     ...declarations.filter(item => item.kind !== "other").map(item => item.name),
     ...modules.flatMap(module => (module.parameters ?? []).map(parameter => parameter.name)),
@@ -197,20 +208,19 @@ export function analyzeFileFacts(file: string, content: string): FileFacts {
     const sequential = language === "vhdl" ? /rising_edge|falling_edge|'\s*event/i.test(text) : /\b(?:posedge|negedge)\b/.test(head);
     const combinational = !sequential;
     const hasResetBranch = resetBranch(text, language);
-    const ifCount = (text.match(/\bif\b/gi) ?? []).length;
-    const elseCount = (text.match(/\belse\b/gi) ?? []).length;
     const scope = scopeAtOffset(scopes, range.index);
     const processCases = cases.filter(item => item.start >= range.index && item.start < range.index + range.text.length);
-    const incompleteConditionalAssignment = combinational && hasIncompleteConditionalAssignment(assignments, processCases, language, name => {
+    for (const item of processCases) item.processIndex = processIndex;
+    const assignmentGaps = combinational ? conditionalAssignmentGaps(assignments, processCases, language, parsed.boundaries.length > 0, name => {
       const matches = (candidate: string) => identifierKey(candidate, language) === identifierKey(name, language);
-      return modules.find(module => module.name === scope)?.ports.find(port => matches(port.name))?.width
+      return modules.find(module => identifierKey(module.name, language) === interfaceScope(scope))?.ports.find(port => matches(port.name))?.width
         ?? declarations.find(item => item.scope === scope && matches(item.name))?.width;
-    });
-    const missingElse = combinational && ifCount > elseCount;
+    }) : [];
+    const missingElse = combinational && !!parsed.missingElse;
     const resets = resetSignals(text, language);
-    const clocks = (language === "vhdl"
+    const clocks = language === "vhdl"
       ? [...text.matchAll(/(?:rising_edge|falling_edge)\s*\(\s*([A-Za-z_]\w*)|([A-Za-z_]\w*)\s*'\s*event/gi)].map(match => (match[1] ?? match[2]).toLowerCase())
-      : [...head.matchAll(/\b(?:posedge|negedge)\s+([A-Za-z_]\w*)/g)].map(match => match[1])).filter(clock => !resets.includes(clock.toLowerCase()));
+      : [...head.matchAll(/\b(?:posedge|negedge)\s+([A-Za-z_]\w*)/g)].map(match => match[1]).filter(clock => !resets.includes(clock.toLowerCase()));
     const eventCount = language === "vhdl" ? (text.match(/rising_edge|falling_edge|'\s*event/gi) ?? []).length : clocks.length;
     processes.push({
       kind: language === "vhdl" ? "process" : "always",
@@ -223,11 +233,10 @@ export function analyzeFileFacts(file: string, content: string): FileFacts {
       sensitivity,
       hasResetBranch,
       resets,
-      incompleteConditionalAssignment,
+      assignmentGaps,
       missingElse,
       clocks,
       eventCount,
-      caseCount: (text.match(language === "vhdl" ? /\bcase\b[^;]*\bis\b/gi : /\b(?:case|casex|casez)\s*\(/g) ?? []).length,
       localVariables: parsed.locals ?? [],
       assignments,
       issues: parsed.boundaries.map(boundary => boundary.reason),
@@ -245,6 +254,12 @@ export function analyzeFileFacts(file: string, content: string): FileFacts {
   if (language === "verilog") {
     markGenerateDrivers(clean, ranges, [...concurrentAssignments, ...processes.flatMap(process => process.assignments)]);
   }
+  const instances = modules.flatMap(module => module.instances.map(instance => ({
+    module: instance.module,
+    scope: instance.start === undefined ? identifierKey(module.name, language) : scopeAtOffset(scopes, instance.start),
+    line: instance.line,
+    connections: instance.connections ?? [],
+  })));
   return {
     file,
     language,
@@ -254,18 +269,17 @@ export function analyzeFileFacts(file: string, content: string): FileFacts {
     eofNewline: content.length === 0 || content.endsWith("\n"),
     firstNonEmptyComment: firstNonEmptyIsComment(content, language),
     definitions,
-    scopes,
     declarations,
-    ports: modules.flatMap(module => module.ports.map(port => ({ ...port, scope: module.name }))),
-    parameters: modules.flatMap(module => (module.parameters ?? []).map(parameter => ({ ...parameter, scope: module.name }))),
-    instances: modules.flatMap(module => module.instances.map(instance => ({ module: instance.module, scope: module.name, line: instance.line, connections: instance.connections ?? [] }))),
+    ports: modules.flatMap(module => module.ports.map(port => ({ ...port, scope: identifierKey(module.name, language) }))),
+    parameters: modules.flatMap(module => (module.parameters ?? []).map(parameter => ({ ...parameter, scope: identifierKey(module.name, language) }))),
+    instances,
     processes,
     cases,
     signatures,
     positionalInstanceLines,
     concurrentAssignments,
-    instanceReads: modules.flatMap(module => module.instances.flatMap(instance => (instance.connections ?? []).flatMap(connection => connection.expr.match(/[A-Za-z_]\w*/g) ?? []))),
-    instanceReadSites: modules.flatMap(module => module.instances.flatMap(instance => (instance.connections ?? []).flatMap(connection => (connection.expr.match(/[A-Za-z_]\w*/g) ?? []).map(name => ({ name, line: connection.line, scope: module.name }))))),
+    instanceReadSites: instances.flatMap(instance => instance.connections.flatMap(connection =>
+      (connection.expr.match(/[A-Za-z_]\w*/g) ?? []).map(name => ({ name, line: connection.line, scope: instance.scope })))),
     initialCount,
     initialLines,
     multiDeclarationLines,
@@ -316,34 +330,52 @@ function markGenerateDrivers(clean: string, ranges: { index: number; text: strin
   }
 }
 
-function hasIncompleteConditionalAssignment(assignments: AssignmentFacts[], cases: CaseFacts[], language: HdlLang, widthOf: (name: string) => string | undefined): boolean {
+function conditionalAssignmentGaps(assignments: AssignmentFacts[], cases: CaseFacts[], language: HdlLang, hasBoundaries: boolean, widthOf: (name: string) => string | undefined): AssignmentGap[] {
   const targets = new Map<string, AssignmentFacts[]>();
   for (const assignment of assignments) {
     const key = identifierKey(assignment.target, language);
-    const group = targets.get(key) ?? [];
-    group.push(assignment);
-    targets.set(key, group);
+    const group = targets.get(key);
+    if (group) group.push(assignment);
+    else targets.set(key, [assignment]);
   }
-  return [...targets.values()].some(group => {
+  const gaps: AssignmentGap[] = [];
+  for (const group of targets.values()) {
     const whole = group.filter(item => identifierKey(item.targetText, language) === identifierKey(item.target, language));
-    if (whole.some(item => !item.conditions.length)) return false;
+    if (whole.some(item => !item.conditions.length)) continue;
     const selected = group.flatMap(item => {
       const suffix = /^[A-Za-z_]\w*\s*(.+)$/s.exec(item.targetText)?.[1];
       const range = suffix && bitRange(suffix, language);
       return range ? [{ range, item }] : [];
     });
-    if (!selected.length) return incompletePaths(whole.length ? whole : group, cases, language);
-    const width = whole.length ? widthOf(group[0].target) : undefined;
-    const declared = width && bitRange(width, language);
-    if (whole.length && !declared && incompletePaths(whole, cases, language)) return true;
-    const ranges = [...selected.map(({ range }) => range), ...(declared ? [declared] : [])];
-    const boundaries = [...new Set(ranges.flatMap(([low, end]) => [low, end]))].sort((a, b) => a - b);
-    return boundaries.slice(0, -1).some(bit => {
-      const covered = selected.filter(({ range: [low, end] }) => low <= bit && bit < end).map(({ item }) => item);
-      const inWhole = declared && declared[0] <= bit && bit < declared[1];
-      return (covered.length > 0 || inWhole) && incompletePaths([...whole, ...covered], cases, language);
-    });
-  });
+    let uncovered: AssignmentFacts | undefined;
+    if (!selected.length) {
+      const writes = whole.length ? whole : group;
+      if (incompletePaths(writes, cases, language)) uncovered = writes[0];
+    } else {
+      const width = whole.length ? widthOf(group[0].target) : undefined;
+      const declared = width ? bitRange(width, language) : undefined;
+      if (whole.length && !declared && incompletePaths(whole, cases, language)) uncovered = whole[0];
+      else {
+        const ranges = [...selected.map(({ range }) => range), ...(declared ? [declared] : [])];
+        const boundaries = [...new Set(ranges.flatMap(([low, end]) => [low, end]))].sort((a, b) => a - b);
+        for (const bit of boundaries.slice(0, -1)) {
+          const covered = selected.filter(({ range: [low, end] }) => low <= bit && bit < end).map(({ item }) => item);
+          if (!covered.length && !(declared && declared[0] <= bit && bit < declared[1])) continue;
+          if (incompletePaths([...whole, ...covered], cases, language)) { uncovered = covered[0] ?? whole[0]; break; }
+        }
+      }
+    }
+    if (!uncovered) continue;
+    const target = uncovered.target.replace(/^@local:\d+:/, "");
+    const guard = uncovered.conditions.length === 1 ? uncovered.conditions[0] : undefined;
+    const offset = uncovered.sourceOffset!;
+    // case 标签与不支持的语句也会留下条件记录，只有能复原的 if 分支才说明具体路径。
+    const knownGuard = !hasBoundaries && group.length === 1 && whole.length === 1 && guard && guard.length <= 100
+      && !!uncovered.conditionReads?.length && !uncovered.conditionReads.some(name => targets.has(identifierKey(name, language)))
+      && !cases.some(item => item.start <= offset && offset < item.end) && !/[\r\n]/.test(guard);
+    gaps.push({ target, line: uncovered.line, ...(knownGuard ? { guard } : {}) });
+  }
+  return gaps;
 }
 
 function bitRange(text: string, language: HdlLang): [number, number] | undefined {
@@ -463,7 +495,9 @@ function caseFacts(clean: string, language: HdlLang, starts: number[], constants
     const labels = branches.filter(branch => !branch.isDefault).flatMap(branch => branch.labels);
     const defaultText = language === "vhdl" ? /\bwhen\s+others\b([\s\S]*)/i.exec(body)?.[1] ?? "" : /\bdefault\b([\s\S]*)/.exec(body)?.[1] ?? "";
     const hasDefault = language === "vhdl" ? /\bwhen\s+others\b/i.test(body) : /\bdefault\b/.test(body);
-    const defaultAssignments = [...defaultText.matchAll(/\b([A-Za-z_]\w*)\s*(?:<=|:=|=(?!=))\s*([^;]+)/g)].map(assignment => ({ target: assignment[1], expression: assignment[2].trim() }));
+    const scope = scopes.find(unit => unit.start <= match.index && match.index < unit.end);
+    const entity = scope && scope.name.includes("(") ? scopes.find(unit => unit.name === interfaceScope(scope.name)) : undefined;
+    const localSource = scope ? clean.slice(scope.start, scope.end) : clean;
     result.push({
       startLine: lineAt(starts, match.index!),
       start: match.index!,
@@ -471,21 +505,18 @@ function caseFacts(clean: string, language: HdlLang, starts: number[], constants
       scope: scopeAtOffset(scopes, match.index!),
       control: control.trim(),
       hasDefault,
-      fullyCovered: caseFullyCovered(clean, language, control, labels, hasDefault),
+      fullyCovered: hasDefault || caseFullyCovered(entity ? localSource + "\n" + clean.slice(entity.start, entity.end) : localSource, language, control, labels),
       controlConstant: language === "vhdl" ? /^\s*'/.test(control) : /^\s*(?:\d+'|\d)/.test(control),
       nonconstantLabel: labels.some(label => !constantExpression(label, constantNames, language)),
-      emptyDefault: language === "vhdl" ? /\bwhen\s+others\s*=>\s*null\b/i.test(body) : /\bdefault\s*:\s*;/.test(body),
       defaultHasX: /'[hdboHDBO]?[0-9a-fA-FxXzZ_]*[xX]/.test(defaultText),
       labels,
       branches,
-      defaultAssignments,
     });
   }
   return result;
 }
 
-function caseFullyCovered(clean: string, language: HdlLang, control: string, labels: string[], hasDefault: boolean): boolean {
-  if (hasDefault) return true;
+function caseFullyCovered(clean: string, language: HdlLang, control: string, labels: string[]): boolean {
   if (!/^[A-Za-z_]\w*$/.test(control.trim()) || !labels.length) return false;
   if (language === "verilog") return verilogCaseFullyCovered(clean, control.trim(), labels);
   const name = control.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -526,11 +557,12 @@ function caseLabelValue(label: string): bigint | undefined {
   if (/^\d+$/.test(text)) return BigInt(text);
   const match = /^\d+\s*'\s*[sS]?([bBoOdDhH])([0-9a-fA-F]+)$/.exec(text);
   if (!match) return undefined;
-  const digits = match[2];
-  if (match[1].toLowerCase() === "b") return BigInt(`0b${digits}`);
-  if (match[1].toLowerCase() === "o") return BigInt(`0o${digits}`);
-  if (match[1].toLowerCase() === "h") return BigInt(`0x${digits}`);
-  return BigInt(digits);
+  const base = match[1].toLowerCase(), digits = match[2];
+  if (base === "b" && /^[01]+$/.test(digits)) return BigInt(`0b${digits}`);
+  if (base === "o" && /^[0-7]+$/.test(digits)) return BigInt(`0o${digits}`);
+  if (base === "h") return BigInt(`0x${digits}`);
+  if (base === "d" && /^\d+$/.test(digits)) return BigInt(digits);
+  return undefined;
 }
 
 function verilogCaseBranches(body: string): CaseFacts["branches"] {
@@ -580,19 +612,35 @@ function vhdlCaseBranches(body: string): CaseFacts["branches"] {
 
 function sourceSignatures(clean: string, language: HdlLang, starts: number[], scopes: { name: string; start: number; end: number }[]): SourceSignature[] {
   const result: SourceSignature[] = [];
+  if (language === "vhdl") {
+    for (const match of clean.matchAll(/\b(?:after|wait\s+for)\b/gi)) {
+      const line = lineAt(starts, match.index);
+      result.push({ kind: "delay", line, column: match.index - starts[line - 1] + 1, text: match[0], scope: scopeAtOffset(scopes, match.index) });
+    }
+  } else {
+    // 名称中的 $、系统函数、宏名和转义标识符都不是类型关键字。
+    const types = /\\\S+|`(?:define|undef|ifdef|ifndef|elsif)[ \t]+[A-Za-z_][\w$]*|(?<![\w$`])(?:typedef\s+)?(?:logic|bit|byte|shortint|longint|real|realtime|time|typedef|struct|enum|interface|class)(?![\w$])/g;
+    const declarator = /\s*(?:(?:signed|unsigned)\b\s*)?(?:\[[^\][;]*\]\s*)*([A-Za-z_][\w$]*)/y;
+    for (const match of clean.matchAll(types)) {
+      if (match[0].startsWith("\\") || match[0].startsWith("`")) continue;
+      const type = match[0].replace(/\s+/g, " ");
+      declarator.lastIndex = match.index + match[0].length;
+      const name = /(?:^| )(?:typedef|struct|enum)$/.test(type) ? undefined : declarator.exec(clean)?.[1];
+      const line = lineAt(starts, match.index);
+      result.push({ kind: "forbiddenType", line, column: match.index - starts[line - 1] + 1, text: type,
+        ...(name && !KEYWORDS.has(name) ? { subject: name } : {}) });
+    }
+  }
   let offset = 0;
   for (const line of clean.split("\n")) {
     const lineNumber = lineAt(starts, offset);
     const text = line.trim().slice(0, 200);
     const add = (kind: SourceSignature["kind"], column = 1, index = offset) => result.push({ kind, line: lineNumber, column, text, scope: scopeAtOffset(scopes, index) });
-    if (/#\s*\d/.test(line)) add("delay");
+    if (language === "verilog" && /#\s*\d/.test(line)) add("delay");
     if (/\bdefparam\b/.test(line)) add("defparam");
     if (/\b(?:casex|casez)\b/.test(line)) add("caseXZ");
-    if (/\bdefault\s*:\s*;/.test(line)) add("emptyDefault");
-    if (/when\s+others\s*=>\s*null\b/i.test(line)) add("nullOthers");
     if (/:\s*buffer\b/i.test(line)) add("bufferPort");
     if (/\b(?:signal|variable)\b[^:]*:[^;]*:=/i.test(line)) add("declarationInit");
-    if (/=>\s*open\b/i.test(line)) add("openMapping");
     if ((line.match(/=>/g) ?? []).length >= 2) add("multiPortMapping");
     const xz = language === "vhdl" ? /'\s*[xz?]/i.test(line) : /\b\d*'[hdboHDBO]?[0-9a-fA-FxXzZ_]*[xXzZ]/.test(line);
     if (language === "vhdl" ? /'\s*z/i.test(line) : /\b\d*'[hdboHDBO]?[0-9a-fA-FxXzZ_]*[zZ]/.test(line)) add("zLiteral");
@@ -602,14 +650,12 @@ function sourceSignatures(clean: string, language: HdlLang, starts: number[], sc
     if (/\binclude\s+"(?:\/|[A-Za-z]:)/.test(line)) add("absoluteInclude");
     if (/full_case/i.test(line)) add("fullCase");
     if (/\benum\b/i.test(line) || language === "vhdl" && /\btype\s+[A-Za-z_]\w*\s+is\s*\(/i.test(line)) add("enum");
-    if (/\b(?:logic|bit|byte|shortint|longint|real|realtime|time|typedef|struct|enum|interface|class)\b/.test(line)) add("forbiddenType");
     if (/\brepeat\s*\(\s*[A-Za-z_]\w*\s*\)/.test(line)) add("repeatVariable");
     if (/\b(?:signal|variable)\b[^:]*:\s*(?:std_logic_vector|std_ulogic_vector)\s*(?:;|:=)/i.test(line)) add("missingWidth");
     if (/\bwhile\s+(?:true|false|\d+)\b/i.test(line)) add("whileConstant");
     if (/\bnull\s*;|\bbegin\s+end\b/i.test(line)) add("emptyStatement");
     if (/\S(?:<=|:=)\S|\s(?:<=|:=)\S|\S(?:<=|:=)\s/.test(line)) add("spacing");
     if ((line.match(/;/g) ?? []).length >= 2 && /<=|:=|=(?!=)/.test(line) && !/\bfor\s*\(/.test(line)) add("multiStatement");
-    if (/\balways\b/.test(line) && line.includes("|")) add("sensitivityPipe");
     const posedge = /\bposedge\b|\brising_edge\b/i.exec(line);
     if (posedge) add("posedge", 1, offset + posedge.index);
     const negedge = /\bnegedge\b|\bfalling_edge\b/i.exec(line);
@@ -655,7 +701,7 @@ function continuousAssignments(clean: string, language: HdlLang, starts: number[
   return result;
 }
 
-function declarationFacts(clean: string, language: HdlLang, starts: number[], scopes: { name: string; start: number; end: number }[]): DeclarationFacts[] {
+function declarationFacts(clean: string, language: HdlLang, starts: number[], scopes: { name: string; start: number; bodyStart: number; end: number }[]): DeclarationFacts[] {
   const result: DeclarationFacts[] = [];
   if (language === "vhdl") {
     for (const match of clean.matchAll(/\b(?:signal|variable|constant)\s+([^:]+):\s*([^;]+)/gi)) {
@@ -668,6 +714,7 @@ function declarationFacts(clean: string, language: HdlLang, starts: number[], sc
     }
   } else {
     for (const match of clean.matchAll(/\b(?:reg|wire|integer|parameter|localparam|input|output|inout|logic|bit)\b([^;]+);/g)) {
+      if (scopes.some(scope => scope.start <= match.index && match.index < scope.bodyStart)) continue;
       const kind = /^\s*(?:parameter|localparam)\b/.test(match[0]) ? "parameter" : "other";
       for (const segment of match[1].split(",")) {
         const name = (segment.replace(/\[[^\]]*\]/g, " ").replace(/=.*$/s, "").match(/[A-Za-z_]\w*/g) ?? []).filter(name => !/^(?:reg|wire|integer|parameter|localparam|input|output|inout|signed|unsigned|logic|bit)$/.test(name)).at(-1);
@@ -728,33 +775,12 @@ function isResetIdentifier(name: string): boolean {
   return /^(?:rst|reset)(?:n|p)?(?:_|$)/.test(lower) || /_(?:rst|reset)(?:n|p)?(?:_|$)/.test(lower) || /^(?:clear|preset)(?:n|p)?$/.test(lower);
 }
 
-function definitionScopes(clean: string, language: HdlLang): { name: string; start: number; end: number }[] {
-  const result: { name: string; start: number; end: number }[] = [];
-  const pattern = language === "vhdl" ? /\bentity\s+([A-Za-z_]\w*)\s+is\b/gi : /\b(?:module|macromodule)\s+([A-Za-z_]\w*)/g;
-  for (const match of clean.matchAll(pattern)) {
-    const start = match.index!;
-    const end = language === "vhdl" ? clean.length : /\bendmodule\b/.exec(clean.slice(start))?.index;
-    result.push({ name: match[1], start, end: language === "vhdl" ? clean.length : end === undefined ? clean.length : start + end });
-  }
-  if (language === "vhdl") {
-    for (let index = 0; index < result.length - 1; index++) result[index].end = result[index + 1].start;
-  }
-  return result;
+export function interfaceScope(scope: string): string {
+  return scope.split("(", 1)[0];
 }
 
 function scopeAtOffset(scopes: { name: string; start: number; end: number }[], offset: number): string {
   return scopes.find(scope => offset >= scope.start && offset < scope.end)?.name ?? "";
-}
-
-function definitionFacts(module: ModuleInfo): DefinitionFacts[] {
-  const result: DefinitionFacts[] = [];
-  if (module.vhdl) {
-    if (module.vhdl.entity) result.push({ name: module.name, kind: "entity", line: module.line });
-    for (const architecture of module.vhdl.architectures) result.push({ name: architecture, kind: "architecture", line: module.line });
-  } else {
-    result.push({ name: module.name, kind: "module", line: module.line });
-  }
-  return result;
 }
 
 export function codeStatistics(content: string, language: HdlLang): CodeStatistics {
@@ -886,6 +912,19 @@ export function moduleScopeAt(facts: FileFacts, line: number, scope?: string): s
   return fallback;
 }
 
+export function parameterSites(facts: FileFacts) {
+  const sites = facts.parameters.map(item => ({ name: item.name, scope: item.scope ?? "", line: item.line ?? 1, defaultValue: item.defaultValue }));
+  const seen = new Set(sites.map(item => `${item.scope}|${item.name}`));
+  for (const item of facts.declarations) {
+    if (item.kind !== "parameter") continue;
+    const scope = item.scope ?? "", key = `${scope}|${item.name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    sites.push({ name: item.name, scope, line: item.line, defaultValue: item.defaultValue });
+  }
+  return sites;
+}
+
 export function assignmentScope(facts: FileFacts, assignment: AssignmentFacts): string {
   const process = assignment.processIndex >= 0 ? facts.processes[assignment.processIndex] : undefined;
   return assignment.scope ?? process?.scope ?? moduleScopeAt(facts, process?.startLine ?? assignment.line);
@@ -900,7 +939,7 @@ export function missingSensitivity(facts: FileFacts, process: ProcessFacts): str
     ...vhdl ? ["true", "false"] : [],
     ...process.localVariables,
     ...facts.declarations.filter(item => item.kind !== "other" && moduleScopeAt(facts, item.line, item.scope) === scope).map(item => item.name),
-    ...facts.parameters.filter(item => item.scope === scope).map(item => item.name),
+    ...facts.parameters.filter(item => item.scope === interfaceScope(scope)).map(item => item.name),
   ].map(key));
   const sensitivity = new Set(process.sensitivity.map(key));
   const missing = new Set<string>();

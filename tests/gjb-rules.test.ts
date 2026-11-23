@@ -12,7 +12,7 @@ assign clk = a & b;
 assign a = 1'bz;
 always @(posedge clk) a = 1;
 always @(negedge clk) a = 1;
-always @(posedge clk) begin case (a) default:; endcase end
+always @(posedge clk) begin case (a) 0: a <= 1; default:; endcase end
 always @* if (a) b <= a;
 always @(a | b) if (a == 1'bx) b = a + 1'bx;
 always @(a) if (b) b = 0;
@@ -60,8 +60,8 @@ begin
   end process;
   process(clk) begin
     if rising_edge(clk) then
-      case a is
-        when '0' => foo_ <= a;
+      case foo_ is
+        when '0' => foo_ <= '1';
         when others => null;
       end case;
       case a is
@@ -140,7 +140,7 @@ begin
     if rising_edge(clk) then value <= a; end if;
     if falling_edge(clk) then value <= a; end if;
   end process;
-  #10 value <= a;
+  value <= a after 10 ns;
 end;`;
   const ids = new Set(runGjb9765Rules(analyzeFileFacts("bad_name.vhd", source)).map(item => item.ruleId));
   for (const id of ["4.4-a", "4.5-a", "4.6-i", "4.7-c", "4.8-a", "4.8-e", "4.9-e", "4.9-i", "4.12-a", "4.13-b", "4.13-c", "4.14-a", "4.14-c"]) {
@@ -179,7 +179,7 @@ child design_1_i(
 );
 endmodule`;
   const facts = analyzeFileFacts("design_1_wrapper.v", wrapper);
-  expect(facts.instanceReads).toEqual(expect.arrayContaining(["aclken", "clk", "sel", "data_in", "data_out"]));
+  expect(facts.instanceReadSites.map(site => site.name)).toEqual(expect.arrayContaining(["aclken", "clk", "sel", "data_in", "data_out"]));
   const unused = runGjb10157Rules(facts).filter(item => item.ruleId === "10157-A-2-8");
   expect(unused.map(item => item.message)).toHaveLength(1);
   expect(unused[0].message).toContain("unused");

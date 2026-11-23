@@ -1,4 +1,4 @@
-import { assignmentScope, isProcessLocal, missingSensitivity, type AssignmentFacts, type FileFacts } from "./facts";
+import { assignmentScope, isProcessLocal, missingSensitivity, type AssignmentGap, type AssignmentFacts, type FileFacts } from "./facts";
 
 export interface RuleDiagnostic {
   file: string;
@@ -12,6 +12,12 @@ export interface RuleDiagnostic {
   relatedRuleIds?: string[];
 }
 
+export function assignmentGapMessage(gap: AssignmentGap): string {
+  if (!gap.guard) return `未能确认“${gap.target}”在所有分支都被完整赋值。请检查各分支和默认赋值，未赋值的位可能保留原值并综合出锁存器。`;
+  const negative = /^!\(([\s\S]+)\)$/.exec(gap.guard);
+  return `条件“${negative?.[1] ?? gap.guard}”${negative ? "成立" : "不成立"}时，“${gap.target}”没有赋值，会保留原值，可能综合出锁存器。`;
+}
+
 export function runGeneralRules(facts: FileFacts, includeStyle = false): RuleDiagnostic[] {
   const diagnostics: RuleDiagnostic[] = [];
   const emit = (severity: RuleDiagnostic["severity"], ruleId: string, category: RuleDiagnostic["category"], line: number, column: number, message: string) => {
@@ -21,7 +27,7 @@ export function runGeneralRules(facts: FileFacts, includeStyle = false): RuleDia
     const prefix = facts.language === "vhdl" ? "VHD" : "VLG";
     for (const line of facts.lines) {
       if (line.length > 120) emit("info", `${prefix}-ST-001`, "style", line.line, 121, `本行包含 ${line.length} 个字符，超过 120。`);
-      if (line.firstTabColumn !== undefined) emit("info", `${prefix}-ST-002`, "style", line.line, line.firstTabColumn, "检测到 Tab 缩进，请按所选编码风格处理。");
+      if (line.firstTabColumn !== undefined) emit("info", `${prefix}-ST-002`, "style", line.line, line.firstTabColumn, "检测到 Tab 缩进，请使用空格缩进。");
     }
     if (!facts.eofNewline) emit("info", `${prefix}-ST-003`, "style", Math.max(1, facts.lines.length), 1, "文件末尾没有换行。");
     if (!facts.firstNonEmptyComment) emit("info", `${prefix}-ST-004`, "style", 1, 1, "第一条非空行不是文件头注释。");
@@ -35,16 +41,15 @@ export function runGeneralRules(facts: FileFacts, includeStyle = false): RuleDia
   }
 
   for (const process of facts.processes) {
+    for (const gap of process.assignmentGaps) emit("info", facts.language === "verilog" ? "VLG-SY-004" : "VHD-SY-003", "synth", gap.line, 1, assignmentGapMessage(gap));
     if (facts.language === "verilog") {
       for (const assignment of process.assignments) {
         if (process.sequential && assignment.operator === "=") emit("warning", "VLG-SY-001", "synth", assignment.line, 1, `时序 always 中对“${assignment.target}”使用阻塞赋值，请使用 <=。`);
         if (process.combinational && assignment.operator === "<=") emit("warning", "VLG-SY-002", "synth", assignment.line, 1, `组合 always 中对“${assignment.target}”使用非阻塞赋值，请使用 =。`);
       }
-      if (process.incompleteConditionalAssignment) emit("info", "VLG-SY-004", "synth", process.startLine, 1, "组合 always 中未能确认所有条件路径均有赋值。");
     } else {
       if (process.sequential && !process.hasResetBranch) emit("info", "VHD-SY-001", "synth", process.startLine, 1, "时序过程中未识别到规则所定义的复位分支。");
-      if (process.incompleteConditionalAssignment) emit("info", "VHD-SY-003", "synth", process.startLine, 1, "组合过程中未能确认所有条件路径均有赋值。");
-      for (const name of missingSensitivity(facts, process).slice(0, 3)) emit("info", "VHD-SY-002", "synth", process.startLine, 1, `信号“${name}”在过程内被读取，但未出现在敏感列表中。`);
+      for (const name of missingSensitivity(facts, process)) emit("info", "VHD-SY-002", "synth", process.startLine, 1, `信号“${name}”在过程内被读取，但未出现在敏感列表中。`);
     }
   }
   for (const line of facts.initialLines) emit("info", "VLG-SY-003", "synth", line, 1, "检测到 initial；请核对目标器件与仿真用途。");

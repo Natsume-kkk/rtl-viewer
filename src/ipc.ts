@@ -1,7 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 
-export interface ScanIssue { file: string; reason: string }
+export interface ScanIssue { file: string; reason: string; hdl?: boolean }
 
 export interface ScanResult {
   hdl: string[];
@@ -113,6 +113,7 @@ export interface BackendSummary {
 export interface SyntaxCheckResult {
   requestId: number;
   diagnostics: SyntaxDiagnostic[];
+  omittedDiagnostics?: number;
   checkedFiles: number;
   backends: BackendSummary[];
   cancelled: boolean;
@@ -127,6 +128,7 @@ export interface SyntaxProgress {
 
 export interface SyntaxStub {
   name: string;
+  library?: string;
   source: string;
 }
 

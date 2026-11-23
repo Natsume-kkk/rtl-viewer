@@ -71,6 +71,21 @@ const XCI_CONTENT =
   "<spirit:vendor>xilinx.com</spirit:vendor><spirit:library>ip</spirit:library>" +
   "<spirit:name>clk_wiz</spirit:name><spirit:version>6.0</spirit:version>";
 
+it("重新扫描成功后清除此前未能载入的文件和目录", async () => {
+  const { createExternalWatcher, mocks } = await setup();
+  const file = "D:/proj/new.v", onScanIssues = vi.fn();
+  const watcher = createExternalWatcher(makeCtx({ onScanIssues }));
+  mocks.scanFolder.mockResolvedValueOnce({ hdl: [file], xci: [], con: [], issues: [{ file: "D:/proj/dir", reason: "denied" }] })
+    .mockResolvedValue({ hdl: [file], xci: [], con: [] });
+  mocks.readFile.mockRejectedValueOnce(new Error("failed")).mockResolvedValue({ content: "module top; endmodule", encoding: "utf8", mtime: 1 });
+  watcher.start();
+  await vi.advanceTimersByTimeAsync(4000);
+  expect(onScanIssues.mock.lastCall?.[0]).toHaveLength(2);
+  await vi.advanceTimersByTimeAsync(16000);
+  expect(onScanIssues).toHaveBeenLastCalledWith([]);
+  watcher.stop();
+});
+
 async function setup() {
   vi.clearAllMocks();
   vi.resetModules();

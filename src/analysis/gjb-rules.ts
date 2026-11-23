@@ -1,13 +1,16 @@
 import { GJB10157_RULES, GJB9765_RULES, type GjbRuleDefinition } from "./gjb-catalog";
-import { assignmentScope, isProcessLocal, missingSensitivity, moduleScopeAt, type AssignmentFacts, type FileFacts, type ProcessFacts } from "./facts";
-import type { RuleDiagnostic } from "./general-rules";
+import { assignmentScope, isProcessLocal, missingSensitivity, moduleScopeAt, parameterSites, type AssignmentFacts, type FileFacts, type ProcessFacts } from "./facts";
+import { assignmentWidthEffect } from "./diagnostics";
+import { assignmentGapMessage, type RuleDiagnostic } from "./general-rules";
 import { KEYWORDS } from "../parser/verilog";
-import { expressionWidth, signalWidths, simpleBinary, sizedLiteralWidth } from "./width";
+import { expressionWidth, simpleBinary, sizedLiteralWidth, vectorBooleanOperand } from "./width";
+import { ruleScopes } from "./rule-scope";
 
 export function runGjb10157Rules(facts: FileFacts): RuleDiagnostic[] {
   if (facts.language !== "verilog") return [];
   const diagnostics: RuleDiagnostic[] = [];
   const emit = emitter(diagnostics, facts, "gjb10157", GJB10157_RULES);
+  const index = ruleScopes(facts);
   const names = allNames(facts);
   const clockNames = new Set(facts.processes.flatMap(process => process.clocks));
   const resetNames = new Set(facts.processes.flatMap(process => process.resets));
@@ -33,10 +36,7 @@ export function runGjb10157Rules(facts: FileFacts): RuleDiagnostic[] {
     else caseNames.set(key, item.name);
   }
   const parameterNames = new Map<string, string>();
-  const parameters = [
-    ...facts.declarations.filter(item => item.kind === "parameter").map(item => ({ name: item.name, line: item.line, scope: item.scope })),
-    ...facts.parameters.map(item => ({ name: item.name, line: item.line ?? 1, scope: item.scope })),
-  ];
+  const parameters = parameterSites(facts);
   for (const parameter of parameters) {
     const scope = moduleScopeAt(facts, parameter.line, parameter.scope);
     const previous = parameterNames.get(parameter.name);
@@ -44,14 +44,14 @@ export function runGjb10157Rules(facts: FileFacts): RuleDiagnostic[] {
     else parameterNames.set(parameter.name, scope);
   }
   for (const declaration of facts.declarations.filter(item => item.kind === "other")) {
-    const usedNames = usageNames(facts, moduleScopeAt(facts, declaration.line, declaration.scope));
+    const usedNames = index.get(declaration.scope).used;
     if (!usedNames.has(declaration.name)) emit("A-2-8", declaration.line, 1, `信号“${declaration.name}”声明后未被读取或赋值，可能为冗余声明。`);
   }
   const modules = facts.definitions.filter(item => item.kind === "module");
   if (modules.length > 1) emit("R-2-5", modules[1].line, 1, "同一文件中出现第二个 module，每个文件只允许一个。");
   for (const assignment of facts.processes.flatMap(process => process.assignments)) {
     const scope = assignmentScope(facts, assignment);
-    if (facts.ports.some(port => moduleScopeAt(facts, port.line ?? 1, port.scope) === scope && (port.direction === "out" || port.direction === "output") && port.name === assignment.target && assignment.processIndex >= 0 && !facts.processes[assignment.processIndex].sequential)) {
+    if (index.get(scope).outputs.has(assignment.target) && !facts.processes[assignment.processIndex].sequential) {
       emit("A-3-3", assignment.line, 1, `输出端口“${assignment.target}”由组合逻辑直接驱动，建议改为寄存器输出。`);
     }
   }
@@ -71,15 +71,22 @@ export function runGjb10157Rules(facts: FileFacts): RuleDiagnostic[] {
     }
     if (process.sequential && !process.hasResetBranch) {
       emit("R-6-2", process.startLine, 1, "时序 always 未识别到规则所定义的复位初始化分支。");
-      if (process.caseCount) emit("R-14-3", process.startLine, 1, "状态机过程未识别到初始状态复位或初始化。");
+      if (index.stateRegisters.has(process)) emit("R-14-3", process.startLine, 1, "状态机过程未识别到初始状态复位或初始化。");
     }
     if (hasMixedResetTargets(process)) {
       emit("R-6-1", process.startLine, 1, "同一 always 中混用了有复位和无复位的触发器。");
     }
-    if (process.resets.some(name => /set/.test(name)) && process.resets.some(name => /rst|reset/.test(name))) emit("A-5-4", process.startLine, 1, "同时使用了异步置位和异步复位信号，建议避免。");
+    if (hasAsyncSetAndReset(process)) emit("A-5-4", process.startLine, 1, "同时使用了异步置位和异步复位信号，建议避免。");
     if (process.resets.length > 1) emit("A-5-5", process.startLine, 1, "同一 always 中使用了多个复位信号，建议只使用一个。");
-    const scopeProcesses = facts.processes.filter(candidate => moduleScopeAt(facts, candidate.startLine, candidate.scope) === moduleScopeAt(facts, process.startLine, process.scope));
-    if (process.incompleteConditionalAssignment && scopeProcesses.length > 1) emit("A-7-1", process.startLine, 1, "锁存器与其他组合逻辑过程混合描述，建议分开。");
+    if (process.sensitivity.some(event => event.includes("|"))) emit("R-11-5", process.startLine, 1, "敏感列表使用了 | 或 ||，请改用 or 或逗号。");
+    if (process.assignmentGaps.length) {
+      const gapTargets = new Set(process.assignmentGaps.map(gap => gap.target));
+      const other = process.assignments.find(item => !item.conditions.length && item.targetText === item.target && !gapTargets.has(item.target));
+      if (other) {
+        const first = process.assignmentGaps[0];
+        emit("A-7-1", first.line, 1, `“${first.target}”可能保留原值，同一组合块还给“${other.target}”无条件赋值。若需要锁存器，建议将两者分开描述。`);
+      }
+    }
     if (process.missingElse) emit("A-11-5", process.startLine, 1, "组合逻辑 always 中存在缺少 else 的 if 分支。");
     reportSensitivity(facts, process, emit, "R-13-9");
   }
@@ -87,7 +94,11 @@ export function runGjb10157Rules(facts: FileFacts): RuleDiagnostic[] {
     if (!item.hasDefault) emit("R-11-1", item.startLine, 1, "case 语句缺少 default 分支。");
     if (item.controlConstant) emit("R-11-2", item.startLine, 1, "case 控制表达式为固定常量。");
     if (item.nonconstantLabel) emit("R-11-6", item.startLine, 1, "case 分支表达式包含变量或运算，请使用常量分支。");
-    const caseWidths = signalWidths(facts, item.scope ?? "");
+    for (const label of item.labels) {
+      const issue = literalIssue(label);
+      if (issue) emit("R-9-6", item.startLine, 1, issue);
+    }
+    const caseWidths = index.get(item.scope).widths;
     const controlWidth = expressionWidth(item.control, caseWidths);
     if (controlWidth !== undefined) {
       for (const label of item.labels) {
@@ -95,12 +106,11 @@ export function runGjb10157Rules(facts: FileFacts): RuleDiagnostic[] {
         if (labelWidth !== undefined && labelWidth !== controlWidth) emit("R-11-3", item.startLine, 1, `case 控制表达式位宽为 ${controlWidth}，分支“${label}”位宽为 ${labelWidth}。`);
       }
     }
-    const stateCase = facts.processes.some(process => process.sequential && (item.scope === undefined || item.scope === process.scope) && item.startLine >= process.startLine && item.startLine <= process.endLine);
-    const hasRecovery = item.defaultAssignments.some(assignment => assignment.target === item.control && assignment.expression !== item.control);
-    if (stateCase && item.hasDefault && !hasRecovery) emit("R-14-2", item.startLine, 1, "default 分支未将状态寄存器恢复为确定状态。");
+    const recovered = index.recoveredCases.get(item);
+    if (item.hasDefault && recovered === false) emit("R-14-2", item.startLine, 1, "default 分支未将状态寄存器恢复为确定状态。");
     if (new Set(item.labels).size !== item.labels.length) emit("A-11-1", item.startLine, 1, "case 分支表达式存在重叠或重复。");
     if (item.defaultHasX) emit("A-11-3", item.startLine, 1, "default 分支包含 x 值，建议避免。");
-    if (item.labels.length > 40) emit("A-14-1", item.startLine, 1, `状态机分支数量为 ${item.labels.length}，建议不超过 40。`);
+    if (recovered !== undefined && item.labels.length > 40) emit("A-14-1", item.startLine, 1, `状态机分支数量为 ${item.labels.length}，建议不超过 40。`);
   }
   for (const signature of facts.signatures) {
     switch (signature.kind) {
@@ -115,9 +125,12 @@ export function runGjb10157Rules(facts: FileFacts): RuleDiagnostic[] {
       case "delay": emit("R-10-6", signature.line, signature.column, "检测到延迟语句，可综合代码中禁止使用。"); break;
       case "defparam": emit("A-2-6", signature.line, signature.column, "检测到 defparam，建议避免使用。"); break;
       case "caseXZ": emit("A-11-2", signature.line, signature.column, "检测到 casex/casez，建议避免使用。"); break;
-      case "sensitivityPipe": emit("R-11-5", signature.line, signature.column, "敏感列表使用了 | 或 ||，请改用 or 或逗号。"); break;
       case "absoluteInclude": emit("R-2-7", signature.line, signature.column, "文件引用使用绝对路径，请改用相对路径。"); break;
-      case "forbiddenType": emit("R-2-8", signature.line, signature.column, "检测到规定范围之外的数据类型。"); break;
+      case "forbiddenType": {
+        const subject = signature.subject ? `“${signature.subject}”的声明` : "此处";
+        emit("R-2-8", signature.line, signature.column, `${subject}使用了“${signature.text}”，触发当前 GJB 10157 的数据类型限制。`);
+        break;
+      }
       case "fullCase": emit("A-16-1", signature.line, signature.column, "检测到 full_case 属性，建议避免使用。"); break;
       case "repeatVariable": emit("A-12-1", signature.line, signature.column, "repeat 表达式使用变量，建议改用常量。"); break;
       case "multiStatement": emit("A-1-6", signature.line, signature.column, "一行包含多个赋值语句，请分行描述。"); break;
@@ -156,23 +169,19 @@ export function runGjb10157Rules(facts: FileFacts): RuleDiagnostic[] {
   for (const [scope, line] of fallingClockLines) {
     if (edges.get(scope)?.has("posedge")) emit("A-4-1", line, 1, "同一模块同时使用了 posedge 和 negedge，建议避免混用时钟边沿。");
   }
-  for (const parameter of facts.parameters) {
-    if (parameter.defaultValue && /^\d+$/.test(parameter.defaultValue.trim())) emit("A-9-2", parameter.line ?? 1, 1, `参数“${parameter.name}”未显式指定进制和位宽。`);
-  }
-  for (const parameter of facts.declarations.filter(item => item.kind === "parameter")) {
-    if (parameter.defaultValue && /^\d+$/.test(parameter.defaultValue)) emit("A-9-2", parameter.line, 1, `参数“${parameter.name}”未显式指定进制和位宽。`);
+  for (const parameter of parameters) {
+    if (parameter.defaultValue && /^\d+$/.test(parameter.defaultValue.trim())) emit("A-9-2", parameter.line, 1, `参数“${parameter.name}”未显式指定进制和位宽。`);
   }
   for (const assignment of [...facts.processes.flatMap(process => process.assignments), ...facts.concurrentAssignments]) {
     const scope = assignmentScope(facts, assignment);
-    const scopeProcesses = facts.processes.filter(process => moduleScopeAt(facts, process.startLine, process.scope) === scope);
-    const scopeClockNames = new Set(scopeProcesses.flatMap(process => process.clocks));
-    const scopeResetNames = new Set(scopeProcesses.flatMap(process => process.resets));
-    const scopeRegisterDriven = new Set(scopeProcesses.filter(process => process.sequential).flatMap(process => process.assignments.map(item => item.target)));
-    const scopePorts = facts.ports.filter(port => moduleScopeAt(facts, port.line ?? 1, port.scope) === scope);
-    const widths = signalWidths(facts, scope);
+    const { clocks: scopeClockNames, resets: scopeResetNames, registered: scopeRegisterDriven, widths } = index.get(scope);
     const targetWidth = expressionWidth(assignment.targetText, widths);
     const valueWidth = expressionWidth(assignment.expression, widths);
-    if (targetWidth !== undefined && valueWidth !== undefined && targetWidth !== valueWidth) emit("R-10-2", assignment.line, 1, `赋值目标位宽为 ${targetWidth}，表达式位宽为 ${valueWidth}。`);
+    if (targetWidth !== undefined && valueWidth !== undefined && targetWidth !== valueWidth) {
+      const expression = assignment.expression.trim();
+      const source = expression.length <= 80 && !/[\r\n]/.test(expression) ? `右侧“${expression}”` : "右侧表达式";
+      emit("R-10-2", assignment.line, 1, `赋值目标“${assignment.targetText}”为 ${targetWidth} 位，${source}为 ${valueWidth} 位${assignmentWidthEffect(targetWidth, valueWidth)}。`);
+    }
     const relational = simpleBinary(assignment.expression, ["==", "!=", "<=", ">=", "<", ">"]);
     if (relational) {
       const left = expressionWidth(relational.left, widths), right = expressionWidth(relational.right, widths);
@@ -190,7 +199,7 @@ export function runGjb10157Rules(facts: FileFacts): RuleDiagnostic[] {
     for (const clock of scopeClockNames) {
       if (clock !== assignment.target && hasIdentifier(assignment.expression, clock)) emit("R-4-2", assignment.line, 1, `时钟“${clock}”参与了非时钟用途的赋值，请核对连接。`);
     }
-    if (scopeProcesses.some(process => process.resets.includes(assignment.target.toLowerCase()))) {
+    if (scopeResetNames.has(assignment.target)) {
       if (/[&|^~]/.test(assignment.expression)) {
         emit("R-5-3", assignment.line, 1, `复位“${assignment.target}”由组合逻辑产生，存在竞争冒险风险。`);
         if (modules.length === 1 && facts.instanceCount === 0) emit("A-5-1", assignment.line, 1, "复位产生电路宜放在独立模块中。");
@@ -201,30 +210,27 @@ export function runGjb10157Rules(facts: FileFacts): RuleDiagnostic[] {
     for (const reset of scopeResetNames) {
       if (hasIdentifier(assignment.expression, reset)) emit("R-5-1", assignment.line, 1, `复位“${reset}”被用于普通数据逻辑，请核对是否误接到非复位端。`);
     }
-    const logicalVector = scopePorts.find(port => port.width && hasIdentifier(assignment.expression, port.name));
-    if (logicalVector && /&&|\|\||!(?!=)/.test(assignment.expression)) emit("A-9-1", assignment.line, 1, `向量端口“${logicalVector.name}”参与逻辑运算，建议使用位宽明确的布尔表达式。`);
-    const conditionVector = scopePorts.find(port => port.width && assignment.conditions.some(condition => hasIdentifier(condition, port.name)));
-    if (conditionVector) emit("A-11-4", assignment.line, 1, `向量端口“${conditionVector.name}”参与条件表达式，建议改用单位宽条件。`);
-    if (scopeProcesses.some(process => process.clocks.includes(assignment.target)) && /[&|^~]/.test(assignment.expression)) {
+    const logicalVector = vectorBooleanOperand(assignment.expression, widths, "logical");
+    if (logicalVector) emit("A-9-1", assignment.line, 1, `多位操作数“${logicalVector}”参与逻辑运算，建议明确转换为布尔值。`);
+    const conditions = assignment.expression.includes("?") ? [...assignment.conditions, assignment.expression] : assignment.conditions;
+    for (const condition of conditions) {
+      const vector = vectorBooleanOperand(condition, widths, "condition");
+      if (vector) { emit("A-11-4", assignment.line, 1, `条件使用了多位操作数“${vector}”，建议改用单位宽条件。`); break; }
+    }
+    if (scopeClockNames.has(assignment.target) && /[&|^~]/.test(assignment.expression)) {
       emit("R-4-3", assignment.line, 1, `时钟“${assignment.target}”由组合逻辑产生。`);
       emit("A-4-3", assignment.line, 1, `时钟“${assignment.target}”由组合逻辑产生，建议避免门控时钟。`);
     }
-    if (literalWidthMismatch(assignment.expression)) emit("R-9-6", assignment.line, 1, "数值的声明位宽与实际位宽不一致。");
+    const issue = literalIssue(assignment.expression);
+    if (issue) emit("R-9-6", assignment.line, 1, issue);
     if (/^\d+$/.test(assignment.expression.trim())) emit("A-9-2", assignment.line, 1, "常量或 parameter 未显式指定进制和位宽。");
     if (assignment.processIndex === -1 && selfFeedback(assignment, false)) {
       emit("R-7-2", assignment.line, 1, `并发赋值中“${assignment.target}”由自身反馈形成锁存结构。`);
       emit("R-7-1", assignment.line, 1, `并发赋值中“${assignment.target}”由自身反馈，可能形成锁存器环路。`);
     }
   }
-  const clockDomains = new Map<string, Set<string>>();
-  for (const process of facts.processes) {
-    const scope = moduleScopeAt(facts, process.startLine, process.scope);
-    const domains = clockDomains.get(scope) ?? new Set<string>();
-    for (const clock of process.clocks) domains.add(clock);
-    clockDomains.set(scope, domains);
-  }
-  for (const [scope, domains] of clockDomains) {
-    if (domains.size > 1) emit("A-4-4", facts.processes.find(process => moduleScopeAt(facts, process.startLine, process.scope) === scope && process.clocks.length)?.startLine ?? 1, 1, `模块“${scope}”检测到 ${domains.size} 个时钟域，建议仅使用一个时钟域。`);
+  for (const [scope, { clocks: domains, processes }] of index.scopes) {
+    if (domains.size > 1) emit("A-4-4", processes.find(process => process.clocks.length)?.startLine ?? 1, 1, `模块“${scope}”检测到 ${domains.size} 个时钟域，建议仅使用一个时钟域。`);
   }
   return diagnostics;
 }
@@ -234,6 +240,7 @@ export function runGjb9765Rules(facts: FileFacts): RuleDiagnostic[] {
   const diagnostics: RuleDiagnostic[] = [];
   const emit = emitter(diagnostics, facts, "gjb9765", GJB9765_RULES);
   if (facts.definitions.some(definition => definition.kind === "entity") && !facts.ports.length) emit("4.2-a", facts.definitions[0]?.line ?? 1, 1, "模块／单元未识别到输入／输出端口。");
+  const index = ruleScopes(facts);
   const names = allNames(facts);
   const declarationKinds = new Map<string, string>();
   for (const { name, line, kind: objectKind } of names) {
@@ -252,32 +259,34 @@ export function runGjb9765Rules(facts: FileFacts): RuleDiagnostic[] {
     else caseNames.set(key, item);
   }
   for (const declaration of facts.declarations.filter(item => item.kind === "other")) {
-    const usedNames = usageNames(facts, moduleScopeAt(facts, declaration.line, declaration.scope));
-    if (!usedNames.has(declaration.name)) emit("4.4-b", declaration.line, 1, `信号“${declaration.name}”声明后未被使用，可能为多余信号。`);
+    const usedNames = index.get(declaration.scope).used;
+    if (!usedNames.has(declaration.name.toLowerCase())) emit("4.4-b", declaration.line, 1, `信号“${declaration.name}”声明后未被使用，可能为多余信号。`);
   }
   for (const line of facts.positionalInstanceLines) emit("4.1-a", line, 1, "检测到位置端口映射，请改用名称关联（=>）。");
   for (const process of facts.processes) {
-    if (process.incompleteConditionalAssignment) emit("4.2-f", process.startLine, 1, "组合过程中存在未覆盖的条件赋值路径，可能产生非预期锁存器。");
+    for (const gap of process.assignmentGaps) emit("4.2-f", gap.line, 1, assignmentGapMessage(gap));
     for (const clock of process.clocks) {
       if (!/^clk/i.test(clock)) emit("4.5-e", process.startLine, 1, `时钟“${clock}”建议与时钟用途相区别的名称（如 clk 前缀）。`);
     }
-    if (process.sequential && process.caseCount && !process.hasResetBranch) emit("4.11-c", process.startLine, 1, "状态机过程未识别到合法初始状态。");
+    if (index.stateRegisters.has(process) && !process.hasResetBranch) emit("4.11-c", process.startLine, 1, "状态机过程未识别到合法初始状态。");
     if (process.eventCount > 1) emit("4.4-d", process.startLine, 1, `进程包含 ${process.eventCount} 个事件控制，只允许一个。`);
     if (process.missingElse) emit("4.8-d", process.startLine, 1, "组合逻辑进程中的 if 语句缺少 else 分支。");
     if (new Set(process.clocks).size > 1) emit("4.9-d", process.startLine, 1, `进程使用了 ${new Set(process.clocks).size} 个不同的时钟信号。`);
     reportSensitivity(facts, process, emit, "4.3-a");
   }
-  const stateMachine = facts.processes.some(process => process.sequential && process.caseCount);
-  if (stateMachine && facts.processes.length !== 3) emit("4.11-d", facts.processes[0]?.startLine ?? 1, 1, "状态机建议使用三段式描述。");
-  if (stateMachine && !facts.signatures.some(signature => signature.kind === "enum")) emit("4.11-e", facts.processes[0]?.startLine ?? 1, 1, "状态机建议使用枚举类型声明状态。");
+  for (const [scope, group] of index.scopes) {
+    const register = group.processes.find(process => index.stateRegisters.has(process));
+    if (!register) continue;
+    if (group.processes.length !== 3) emit("4.11-d", register.startLine, 1, "状态机建议使用三段式描述。");
+    if (!facts.signatures.some(signature => signature.scope === scope && signature.kind === "enum")) emit("4.11-e", register.startLine, 1, "状态机建议使用枚举类型声明状态。");
+  }
   for (const item of facts.cases) {
     if (!item.fullyCovered) emit("4.8-c", item.startLine, 1, "case 未完全覆盖且缺少 when others 分支。");
-    if (item.labels.length > 40) emit("4.11-f", item.startLine, 1, "状态数量或编码方式需要按复杂度、速度和资源综合评估。");
+    if (index.recoveredCases.has(item) && item.labels.length > 40) emit("4.11-f", item.startLine, 1, "状态数量或编码方式需要按复杂度、速度和资源综合评估。");
     if (item.controlConstant) emit("4.8-a", item.startLine, 1, "case 表达式为固定常量。");
     if (item.nonconstantLabel) emit("4.8-b", item.startLine, 1, "case 分支使用了变量或变量表达式。");
-    const stateCase = facts.processes.some(process => process.sequential && (item.scope === undefined || item.scope === process.scope) && item.startLine >= process.startLine && item.startLine <= process.endLine);
-    const hasRecovery = item.defaultAssignments.some(assignment => assignment.target.toLowerCase() === item.control.toLowerCase() && assignment.expression.toLowerCase() !== item.control.toLowerCase());
-    if (stateCase && item.hasDefault && !hasRecovery) emit("4.11-a", item.startLine, 1, "when others 未将状态寄存器恢复为确定状态。");
+    const recovered = index.recoveredCases.get(item);
+    if (item.hasDefault && recovered === false) emit("4.11-a", item.startLine, 1, "when others 未将状态寄存器恢复为确定状态。");
   }
   for (const signature of facts.signatures) {
     switch (signature.kind) {
@@ -304,28 +313,21 @@ export function runGjb9765Rules(facts: FileFacts): RuleDiagnostic[] {
   }
   for (const constant of facts.declarations.filter(item => item.kind === "constant" && item.defaultValue)) {
     const scope = moduleScopeAt(facts, constant.line, constant.scope);
-    const nonconstants = new Set([
-      ...facts.ports.filter(port => moduleScopeAt(facts, port.line ?? 1, port.scope) === scope).map(port => port.name.toLowerCase()),
-      ...facts.declarations.filter(item => item.kind === "other" && moduleScopeAt(facts, item.line, item.scope) === scope).map(item => item.name.toLowerCase()),
-    ]);
+    const nonconstants = index.get(scope).nonconstants;
     if ((constant.defaultValue!.match(/[A-Za-z_]\w*/g) ?? []).some(name => nonconstants.has(name.toLowerCase()))) emit("4.6-c", constant.line, 1, `常量“${constant.name}”的初始化引用了非常量对象。`);
   }
   for (const assignment of [...facts.processes.flatMap(process => process.assignments), ...facts.concurrentAssignments]) {
     const scope = assignmentScope(facts, assignment);
-    const scopeProcesses = facts.processes.filter(process => moduleScopeAt(facts, process.startLine, process.scope) === scope);
-    const scopeClockNames = new Set(scopeProcesses.flatMap(process => process.clocks));
-    const scopeRegisterDriven = new Set(scopeProcesses.filter(process => process.sequential).flatMap(process => process.assignments.map(item => item.target.toLowerCase())));
-    const sourceProcess = assignment.processIndex >= 0 ? facts.processes[assignment.processIndex] : undefined;
-    const widths = signalWidths(facts, scope);
+    const { clocks: scopeClockNames, registered: scopeRegisterDriven, widths, outputs } = index.get(scope);
+    const sourceProcess = facts.processes[assignment.processIndex];
     const binary = simpleBinary(assignment.expression, ["=", "/=", "<=", ">=", "<", ">", "+", "-", "*", "/"]);
     if (binary) {
       const left = expressionWidth(binary.left, widths, true), right = expressionWidth(binary.right, widths, true);
       if (left !== undefined && right !== undefined && left !== right) emit("4.6-b", assignment.line, 1, `运算符“${binary.operator}”两侧位宽分别为 ${left} 和 ${right}。`);
     }
-    for (const port of facts.ports.filter(port => moduleScopeAt(facts, port.line ?? 1, port.scope) === scope && (port.direction === "out" || port.direction === "output"))) {
-      if (containsIdentifier(assignment.expression, port.name) || assignment.conditions.some(condition => containsIdentifier(condition, port.name))) {
-        emit("4.2-b", assignment.line, 1, `读取输出端口“${port.name}”参与模块内部逻辑，请使用中间信号。`);
-      }
+    for (const name of new Set([...assignment.reads, ...assignment.conditionReads ?? []].map(read => read.toLowerCase()))) {
+      const port = outputs.get(name);
+      if (port) emit("4.2-b", assignment.line, 1, `读取输出端口“${port}”参与模块内部逻辑，请使用中间信号。`);
     }
     if (sourceProcess?.combinational) {
       for (const clock of scopeClockNames) {
@@ -343,15 +345,8 @@ export function runGjb9765Rules(facts: FileFacts): RuleDiagnostic[] {
       emit("4.9-e", assignment.line, 1, `时钟信号“${assignment.target}”由组合逻辑产生。`);
     }
   }
-  const clockDomains = new Map<string, Set<string>>();
-  for (const process of facts.processes) {
-    const scope = moduleScopeAt(facts, process.startLine, process.scope);
-    const domains = clockDomains.get(scope) ?? new Set<string>();
-    for (const clock of process.clocks) domains.add(clock);
-    clockDomains.set(scope, domains);
-  }
-  for (const [scope, domains] of clockDomains) {
-    if (domains.size > 1) emit("4.9-h", facts.processes.find(process => moduleScopeAt(facts, process.startLine, process.scope) === scope && process.clocks.length)?.startLine ?? 1, 1, `模块“${scope}”检测到 ${domains.size} 个时钟域，建议减少并尽量只使用一个。`);
+  for (const [scope, { clocks: domains, processes }] of index.scopes) {
+    if (domains.size > 1) emit("4.9-h", processes.find(process => process.clocks.length)?.startLine ?? 1, 1, `模块“${scope}”检测到 ${domains.size} 个时钟域，建议减少并尽量只使用一个。`);
   }
   const edgeKinds = new Map<string, Set<string>>();
   for (const signature of facts.signatures.filter(item => item.kind === "posedge" || item.kind === "negedge")) {
@@ -364,7 +359,8 @@ export function runGjb9765Rules(facts: FileFacts): RuleDiagnostic[] {
     if (edges.size > 1) emit("4.9-i", facts.signatures.find(signature => signature.kind === "negedge" && moduleScopeAt(facts, signature.line, signature.scope) === scope)?.line ?? 1, 1, "同一模块同时存在上升沿和下降沿触发的寄存器。");
   }
   for (const process of facts.processes) {
-    if (process.clocks.some(clock => process.resets.includes(clock))) emit("4.10-h", process.startLine, 1, "同一信号同时用作时钟和复位／置位，请避免。");
+    const control = clockResetUse(process, index.get(process.scope).clocks);
+    if (control) emit("4.10-h", process.startLine, 1, `时钟“${control}”同时用作复位／置位控制。`);
   }
   const drivers = new Map<string, AssignmentFacts>();
   const reported = new Set<string>();
@@ -379,7 +375,6 @@ export function runGjb9765Rules(facts: FileFacts): RuleDiagnostic[] {
       emit("4.6-f", assignment.line, 1, `信号“${target}”还由第 ${first.line} 行的过程或并发语句驱动。`);
     } else if (!first) drivers.set(key, assignment);
   }
-  const useBeforeDriver = new Set<string>();
   for (const process of facts.processes) {
     const localVariables = new Set(process.localVariables);
     const localDrivers = new Map<string, AssignmentFacts>();
@@ -388,7 +383,7 @@ export function runGjb9765Rules(facts: FileFacts): RuleDiagnostic[] {
       for (const read of assignment.reads) {
         const name = read.toLowerCase();
         const driver = localDrivers.get(name);
-        if (localVariables.has(name) && driver && driver.line > assignment.line && useBeforeDriver.add(`${process.startLine}|${name}|${assignment.line}`)) {
+        if (localVariables.has(name) && driver && driver.line > assignment.line) {
           emit("4.6-a", assignment.line, 1, `局部变量“${read}”在第 ${driver.line} 行赋值前被使用。`);
         }
       }
@@ -416,20 +411,6 @@ function emitter(diagnostics: RuleDiagnostic[], facts: FileFacts, category: "gjb
   return (id: string, line: number, column: number, message: string) => {
     diagnostics.push({ file: facts.file, line, column, severity: severities.get(id) ?? "warning", ruleId: `${category === "gjb10157" ? "10157" : "9765"}-${id}`, source: "builtin", category, message });
   };
-}
-
-function usageNames(facts: FileFacts, scope?: string): Set<string> {
-  const names = new Set<string>(scope === undefined ? facts.instanceReads : facts.instanceReadSites.filter(site => (site.scope ?? moduleScopeAt(facts, site.line)) === scope).map(site => site.name));
-  const assignments = [...facts.processes.flatMap(process => process.assignments), ...facts.concurrentAssignments].filter(assignment => scope === undefined || assignmentScope(facts, assignment) === scope);
-  for (const assignment of assignments) {
-    names.add(assignment.target);
-    for (const name of assignment.expression.match(/[A-Za-z_]\w*/g) ?? []) names.add(name);
-    for (const condition of assignment.conditions) for (const name of condition.match(/[A-Za-z_]\w*/g) ?? []) names.add(name);
-  }
-  for (const process of facts.processes.filter(process => scope === undefined || moduleScopeAt(facts, process.startLine, process.scope) === scope)) {
-    for (const sensitivity of process.sensitivity) for (const name of sensitivity.match(/[A-Za-z_]\w*/g) ?? []) names.add(name);
-  }
-  return names;
 }
 
 function allNames(facts: FileFacts): { name: string; line: number; kind: string }[] {
@@ -460,6 +441,37 @@ function hasMixedResetTargets(process: ProcessFacts): boolean {
     && [...normalTargets].some(target => (resetTargets.get(target) ?? "normal") === "normal");
 }
 
+function hasAsyncSetAndReset(process: ProcessFacts): boolean {
+  const edges = new Map<string, boolean>();
+  for (const event of process.sensitivity) {
+    const edge = /^(posedge|negedge)\s+([A-Za-z_]\w*)$/.exec(event);
+    if (edge) edges.set(edge[2], edge[1] === "posedge");
+  }
+  if (edges.size < 3) return false;
+  const controls = new Map<string, Map<string, boolean>>();
+  for (const assignment of process.assignments) {
+    const value = /^(?:\d+'[bBoOdDhH])?([01])$/.exec(assignment.expression.trim());
+    const guard = assignment.conditions.at(-1)?.trim();
+    const level = guard && /^(!|~)?\s*([A-Za-z_]\w*)(?:\s*={2,3}\s*(?:1'b)?([01]))?$/.exec(guard);
+    if (!value || !level || edges.get(level[2]) !== (!level[1] && level[3] !== "0")) continue;
+    const values = controls.get(assignment.target) ?? new Map<string, boolean>();
+    values.set(level[2], value[1] === "1");
+    controls.set(assignment.target, values);
+    if (new Set(values.values()).size > 1) return true;
+  }
+  return false;
+}
+
+function clockResetUse(process: ProcessFacts, clocks: Set<string>): string | undefined {
+  if (!process.sequential || !clocks.size) return;
+  for (const assignment of process.assignments) {
+    if (!/^\s*(?:'[01]'|[01]|\(\s*others\s*=>\s*'[01]'\s*\))\s*$/i.test(assignment.expression)) continue;
+    const guard = assignment.conditions.at(-1);
+    const control = guard && /^\s*([A-Za-z_]\w*)\s*=\s*'[01]'\s*$/i.exec(guard)?.[1].toLowerCase();
+    if (control && clocks.has(control) && process.assignments.some(other => other.target.toLowerCase() === assignment.target.toLowerCase() && other.conditions.includes(`!(${guard})`))) return control;
+  }
+}
+
 function resetPolarityMismatch(process: ProcessFacts, reset: string): boolean {
   const escaped = reset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const sensitivity = process.sensitivity.find(item => new RegExp(`\\b(?:posedge|negedge)\\s+${escaped}\\b`, "i").test(item));
@@ -474,20 +486,20 @@ function resetPolarityMismatch(process: ProcessFacts, reset: string): boolean {
 }
 
 function reportSensitivity(facts: FileFacts, process: ProcessFacts, emit: (id: string, line: number, column: number, message: string) => void, id: string): void {
-  for (const name of missingSensitivity(facts, process).slice(0, 3)) emit(id, process.startLine, 1, `信号“${name}”在过程内被读取，但未列入敏感列表。`);
+  for (const name of missingSensitivity(facts, process)) emit(id, process.startLine, 1, `信号“${name}”在过程内被读取，但未列入敏感列表。`);
 }
 
-function literalWidthMismatch(expression: string): boolean {
+function literalIssue(expression: string): string | undefined {
   for (const match of expression.matchAll(/\b(\d+)'\s*[sS]?([bBoOdDhH])([0-9a-fA-FxXzZ_?]+)/g)) {
     const declared = Number(match[1]);
     const digits = match[3].replaceAll("_", "");
     const base = match[2].toLowerCase();
-    if (declared < 1 || base === "b" && !/^[01xz?]+$/i.test(digits) || base === "o" && !/^[0-7xz?]+$/i.test(digits) || base === "h" && !/^[0-9a-fxz?]+$/i.test(digits) || base === "d" && !/^[0-9xz?]+$/i.test(digits)) return true;
+    if (declared < 1) return `字面量“${match[0]}”的声明位宽必须大于零。`;
+    if (base === "b" && !/^[01xz?]+$/i.test(digits) || base === "o" && !/^[0-7xz?]+$/i.test(digits) || base === "h" && !/^[0-9a-fxz?]+$/i.test(digits) || base === "d" && !/^[0-9xz?]+$/i.test(digits)) return `字面量“${match[0]}”包含其进制不允许的数字。`;
     if (/[xz?]/i.test(digits)) continue;
     const value = base === "b" ? BigInt(`0b${digits || "0"}`) : base === "o" ? BigInt(`0o${digits || "0"}`) : base === "h" ? BigInt(`0x${digits || "0"}`) : BigInt(digits || "0");
-    if (declared < value.toString(2).length) return true;
+    if (declared < value.toString(2).length) return `字面量“${match[0]}”的数值超出声明的 ${declared} 位，高位将被截断。`;
   }
-  return false;
 }
 
 function selfFeedback(assignment: AssignmentFacts, ignoreCase: boolean): boolean {

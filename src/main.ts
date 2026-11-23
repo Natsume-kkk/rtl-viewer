@@ -13,7 +13,7 @@ import { createProjectSearch } from "./app/project-search";
 import { analyzeDefinitionChoices } from "./app/definition-choices";
 import { parseFileDetail, scanStructure } from "./parser";
 import type { ModuleInfo, IpInfo } from "./parser";
-import { openFolderDialog, openFileDialog, pathExists, showInFolder, isDirectory, normalizePath, runSyntaxCheck, cancelSyntaxCheck, saveReportDialog, writeFile, type SyntaxCheckResult } from "./ipc";
+import { openFolderDialog, openFileDialog, pathExists, showInFolder, isDirectory, normalizePath, runSyntaxCheck, cancelSyntaxCheck, saveReportDialog, writeFile, type ScanIssue, type SyntaxCheckResult } from "./ipc";
 import { ProblemPanel, type ProblemIndicator } from "./ui/problems";
 import { syncProblemMarkers } from "./app/problem-markers";
 import { syntaxReportHtml, syntaxReportCsv } from "./app/syntax-report";
@@ -40,8 +40,7 @@ import { createSignalController } from "./app/signal-controller";
 import { createModuleMetadataLoader } from "./app/module-metadata";
 import { createProjectScanner } from "./app/project-scanner";
 import { isGeneratedNetlist } from "./app/project-files";
-import { verilogEntityStubs, verilogPrimitiveStubs, verilogStub, vhdlPrimitiveStubs, vhdlStub } from "./app/syntax-stubs";
-import { loadSyntaxOptions, saveSyntaxOptions, configuredPath, validateSyntaxOptions } from "./app/syntax-options";
+import { loadSyntaxOptions, saveSyntaxOptions, configuredLibraries, configuredPath, validateSyntaxOptions } from "./app/syntax-options";
 import { showSyntaxOptionsDialog } from "./ui/syntax-options";
 import { createFactsScheduler } from "./app/facts-scheduler";
 import { explainVerilatorSyntax } from "./app/diagnostic-display";
@@ -364,11 +363,11 @@ async function configureSyntaxCheck(): Promise<void> {
     browseLibrary: async () => configurationPath(await openFileDialog(state.folder)),
   });
   if (!next) return;
-  const topChanged = syntaxOptions.top !== next.top;
+  const topologyChanged = syntaxOptions.top !== next.top || JSON.stringify(syntaxOptions.vhdlLibraries) !== JSON.stringify(next.vhdlLibraries);
   syntaxOptions = next;
   saveSyntaxOptions(state.folder, next);
   problemPanel.markStale();
-  if (topChanged) {
+  if (topologyChanged) {
     renderTree();
     factsDone = factsTotal = 0;
     void factsScheduler.start();
@@ -396,6 +395,8 @@ function scheduleProjectSyntaxCheck(delay = 0): void {
     void runProjectSyntaxCheck();
   }, delay);
 }
+
+const loadSyntaxStubs = () => import("./app/syntax-stubs");
 
 async function runProjectSyntaxCheck(): Promise<boolean> {
   window.clearTimeout(syntaxRefreshTimer);
@@ -428,14 +429,14 @@ async function runProjectSyntaxCheck(): Promise<boolean> {
     scanner.dispose();
     if (syntaxScopeScanner === scanner) syntaxScopeScanner = undefined;
     if (request !== syntaxSerial || folder !== state.folder) return false;
-    const scope = syntaxScope(structures, state.ips, state.definitionPreferences, effectiveAnalysisTop());
+    const libraries = configuredLibraries(folder, syntaxOptions);
+    const scope = syntaxScope(structures, state.ips, state.definitionPreferences, effectiveAnalysisTop(), libraries);
     if (!syntaxChangedWhileRunning) {
       const scopeChanged = activeTopFiles.size !== scope.files.size || [...scope.files].some(file => !activeTopFiles.has(file));
       activeTopology = scope.topology;
-      activeTopFiles = scope.files;
+      if (scopeChanged) activeTopFiles = scope.files;
       if (scopeChanged && analysisScope === "top") void factsScheduler.start();
     }
-    const libraries = new Map(syntaxOptions.vhdlLibraries.map(mapping => [filePathKey(configuredPath(folder, mapping.file)), mapping.library]));
     const projectFiles = projectHdlFiles();
     const selected = new Set(projectFiles.filter(file => analysisScope === "project" || !scope.files.size || scope.files.has(filePathKey(file))));
     const dependencySources = projectFiles.map(actual => ({ actual, library: libraries.get(filePathKey(actual)) ?? "work" }));
@@ -464,6 +465,8 @@ async function runProjectSyntaxCheck(): Promise<boolean> {
       refreshFactsViews();
       return false;
     }
+    const { verilogEntityStubs, verilogPrimitiveStubs, verilogStub, vhdlSyntaxStubs, vhdlStub } = await loadSyntaxStubs();
+    if (request !== syntaxSerial || folder !== state.folder) return false;
     const scopedIps = analysisScope === "project" ? state.ips : state.ips.filter(ip => scope.ipFiles.has(filePathKey(ip.file)));
     const selectedIps = scopedIps.filter(ip => scope.index.resolve(ip.name)?.isIp);
     const occupied = new Set(files.filter(file => /\.(?:v|sv)$/i.test(file))
@@ -475,7 +478,10 @@ async function runProjectSyntaxCheck(): Promise<boolean> {
       return { name: ip.name, source: ports.length ? verilogStub(ip.name, ports, parameters) : "" };
     }))).filter(stub => stub.source);
     for (const stub of ipStubs) occupied.add(stub.name);
-    const vhdlModules = files.filter(file => /\.vhdl?$/i.test(file)).flatMap(file => parseFileDetail(contents.get(file) ?? "", file));
+    const vhdlFiles = files.filter(file => /\.vhdl?$/i.test(file)).map(file => ({
+      file, library: libraries.get(filePathKey(file)) ?? "work", content: contents.get(file) ?? "",
+    }));
+    const vhdlModules = vhdlFiles.flatMap(({ file, content }) => parseFileDetail(content, file));
     const verilogVhdlStubs = verilogEntityStubs(vhdlModules, occupied);
     for (const stub of verilogVhdlStubs) occupied.add(stub.name);
     const verilogModules = files.filter(file => /\.(?:v|sv)$/i.test(file)).flatMap(file => parseFileDetail(contents.get(file) ?? "", file));
@@ -484,9 +490,7 @@ async function runProjectSyntaxCheck(): Promise<boolean> {
       const ports = await modulePorts(ip.name);
       return { name: ip.name, source: ports.length ? vhdlStub(ip.name, ports, await moduleIpParameters(ip.name)) : "" };
     }))).filter(stub => stub.source);
-    const vhdlOccupied = new Set(vhdlModules.filter(module => module.vhdl?.entity).map(module => module.name.toLowerCase()));
-    for (const stub of ipVhdlStubs) vhdlOccupied.add(stub.name.toLowerCase());
-    const vhdlStubs = [...ipVhdlStubs, ...vhdlPrimitiveStubs(vhdlModules, vhdlOccupied)];
+    const vhdlStubs = vhdlSyntaxStubs(vhdlModules, vhdlFiles, ipVhdlStubs);
     const stubs = [...ipStubs, ...verilogVhdlStubs, ...primitiveStubs];
     if (request !== syntaxSerial || folder !== state.folder) return false;
     const options = {
@@ -559,7 +563,12 @@ async function exportSyntaxReport(format: "html" | "csv"): Promise<void> {
     const generated = new Date();
     const external: SyntaxCheckResult = lastSyntaxResult ?? { requestId: 0, checkedFiles: 0, cancelled: false, backends: [], diagnostics: [] };
     const reportResult = { ...external, diagnostics: [...problemPanel.builtinDiagnostics, ...external.diagnostics] };
-    const context = { options: lastSyntaxOptions ?? syntaxOptions, facts: factsScheduler.values().filter(item => inAnalysisScope(item.file)), stale: problemPanel.isStale, failure: problemPanel.failureMessage };
+    const discovered = new Set([...projectHdlFiles(), ...scanIssues.filter(issue => issue.hdl).map(issue => issue.file)]);
+    const scope = {
+      name: analysisScope === "project" ? "全部工程" : `当前顶层（${effectiveAnalysisTop() ?? "未指定"}）`,
+      discoveredHdl: discovered.size, selectedHdl: [...discovered].filter(inAnalysisScope).length,
+    };
+    const context = { options: lastSyntaxOptions ?? syntaxOptions, facts: factsScheduler.values().filter(item => inAnalysisScope(item.file)), scope, issues: scanIssues, stale: problemPanel.isStale, failure: problemPanel.failureMessage };
     const content = format === "html" ? syntaxReportHtml(folder, reportResult, generated, context) : syntaxReportCsv(reportResult, context);
     const path = await saveReportDialog(format, `${folder}/${reportFileName(folder, format, generated)}`);
     if (!path) return;
@@ -580,6 +589,7 @@ function reportFileName(folder: string, format: "html" | "csv", date: Date): str
 let factsDone = 0, factsTotal = 0;
 let analysisScope: "top" | "project" = "top";
 let activeTopFiles = new Set<string>();
+let scanIssues: ScanIssue[] = [];
 let activeTopology: import("./model/hierarchy").TreeNode[] = [];
 const statsPanel = new StatsPanel(document.getElementById("stats-root")!, {
   displayPath,
@@ -889,17 +899,27 @@ const workspace = createEditorWorkspace([editor, editor2], {
 const { groups, activeGroup, focusGroup, navigateTo, navBack, navForward,
   openInOtherGroup, openFile: openProjectFile } = workspace;
 const factsViewRefresh = createCoalescedRefresh(() => refreshFactsViews());
-function refreshFactsViews(): void {
-  factsViewRefresh.cancel();
+function readFactsView() {
   const files = analysisHdlFiles();
   const facts = factsScheduler.values().filter(item => inAnalysisScope(item.file));
   const diagnostics = factsScheduler.diagnosticValues().filter(item => inAnalysisScope(item.file));
+  return { revision: factsScheduler.diagnosticsRevision, scope: analysisScope, topFiles: activeTopFiles, files, facts, diagnostics };
+}
+let factsView: ReturnType<typeof readFactsView> | undefined;
+let combinedView: { builtin: typeof problemPanel.builtinDiagnostics; external?: SyntaxCheckResult; diagnostics: SyntaxCheckResult["diagnostics"] } | undefined;
+function refreshFactsViews(): void {
+  factsViewRefresh.cancel();
+  if (!factsView || factsView.revision !== factsScheduler.diagnosticsRevision || factsView.scope !== analysisScope || factsView.topFiles !== activeTopFiles) factsView = readFactsView();
+  const { files, facts, diagnostics } = factsView;
+  if (combinedView?.builtin !== diagnostics || combinedView.external !== lastSyntaxResult) {
+    combinedView = { builtin: diagnostics, external: lastSyntaxResult, diagnostics: lastSyntaxResult ? [...diagnostics, ...lastSyntaxResult.diagnostics] : diagnostics };
+  }
   problemPanel.setScope(analysisScope, effectiveAnalysisTop());
   problemPanel.setBuiltins(diagnostics, factsDone > 0, factsScheduler.running || factsTotal > 0 && factsDone < factsTotal);
   statsPanel.render({
     facts,
     files,
-    diagnostics: [...diagnostics, ...(lastSyntaxResult?.diagnostics ?? [])],
+    diagnostics: combinedView.diagnostics,
     done: factsDone,
     total: factsTotal,
     external: lastSyntaxResult,
@@ -952,8 +972,9 @@ function scheduleFactsRefresh(): void {
   if (!tab?.path) return;
   const file = indexedFilePath(state.contents, tab.path);
   if (!state.contents.has(file) || !inAnalysisScope(file)) return;
+  const running = factsScheduler.running;
   factsScheduler.schedule(file);
-  refreshFactsViews();
+  if (!running) refreshFactsViews();
 }
 registerEditorActions();
 window.addEventListener("pagehide", () => workspace.dispose(), { once: true });
@@ -1009,10 +1030,11 @@ function selectDefinition(name: string, file: string): void {
 }
 
 function renderTree(): void {
-  const h: Hierarchy = buildHierarchy(state.index, state.structures, state.topName);
+  const libraries = configuredLibraries(state.folder ?? "", syntaxOptions);
+  const h: Hierarchy = buildHierarchy(state.index, state.structures, state.topName, libraries);
   state.autoTop = h.autoTop;
   const analysisTop = effectiveAnalysisTop();
-  activeTopology = analysisTop === (state.topName || state.autoTop) ? h.tops : buildHierarchy(state.index, state.structures, analysisTop).tops;
+  activeTopology = analysisTop === (state.topName || state.autoTop) ? h.tops : buildHierarchy(state.index, state.structures, analysisTop, libraries).tops;
   activeTopFiles = topologyScope(state.index, activeTopology).files;
   tree.render(h, state.constraints);
 }
@@ -1130,7 +1152,8 @@ async function openFolder(folder: string): Promise<void> {
   setStatsVisible(false);
   factsDone = factsTotal = 0;
   analysisScope = "top";
-  activeTopFiles.clear();
+  activeTopFiles = new Set();
+  scanIssues = [];
   activeTopology = [];
   statsPanel.render({ facts: [], files: [], diagnostics: [], done: 0, total: 0, running: false, stale: false, scope: "top" });
   state.folder = folder;
@@ -1188,6 +1211,7 @@ const watcher = createExternalWatcher({
   tabs: groups.map((g) => g.tabs),
   hint: (message) => statusbar.hint(message),
   markResultsStale,
+  onScanIssues: issues => { scanIssues = issues; },
   onFilesChanged: () => {
     void factsScheduler.start();
     scheduleProjectSyntaxCheck(2000);
@@ -1205,8 +1229,9 @@ const projectScanner = createProjectScanner({
   setConstraints: files => { state.constraints = files; },
   progress: setProgress,
   complete: issues => {
+    scanIssues = issues;
     projectReady = true;
-    rebuildIndex(); renderTree(); watcher.start();
+    rebuildIndex(); renderTree(); watcher.start(issues);
     setProgress(issues.length ? `部分载入：${issues.length} 项失败` : "");
     void factsScheduler.start();
     scheduleProjectSyntaxCheck();

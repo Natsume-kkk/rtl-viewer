@@ -1,49 +1,93 @@
-import type { ModuleInfo, ParameterInfo, PortInfo } from "../parser";
+import type { InstanceInfo, ModuleInfo, ParameterInfo, PortInfo } from "../parser";
 import { evaluateConstant } from "../parser/static-generate";
-import { isVendorPrimitive } from "../model/hierarchy";
+import { isVendorPrimitive } from "../model/vendor-primitives";
+import { stripVhdlComments } from "../parser/vhdl";
+import type { SyntaxStub } from "../ipc";
+import catalogue from "./unisim-7series.json";
 
-export function verilogPrimitiveStubs(modules: Iterable<ModuleInfo>, occupied: ReadonlySet<string>) {
-  return primitiveInterfaces(modules, false, occupied).map(primitive => ({
-    name: primitive.name,
-    source: verilogStub(primitive.name, primitive.ports, primitive.parameters),
-  }));
+const interfaces: Record<string, typeof catalogue.LUT6_2> = catalogue;
+const ieeeContext = "library ieee;\nuse ieee.std_logic_1164.all;\n";
+
+interface Primitive {
+  name: string;
+  library: string;
+  ports: Map<string, PortInfo>;
+  parameters: Map<string, ParameterInfo>;
 }
 
-export function vhdlPrimitiveStubs(modules: Iterable<ModuleInfo>, occupied: ReadonlySet<string>) {
-  return primitiveInterfaces(modules, true, occupied).map(primitive => ({
-    name: primitive.name,
-    source: vhdlStub(primitive.name, primitive.ports, primitive.parameters),
-  }));
-}
-
-function primitiveInterfaces(modules: Iterable<ModuleInfo>, vhdl: boolean, occupied: ReadonlySet<string>) {
-  const primitives = new Map<string, { name: string; ports: Map<string, PortInfo>; parameters: Map<string, ParameterInfo> }>();
+function collectPrimitives(modules: Iterable<ModuleInfo>, vhdl: boolean, target: (module: ModuleInfo, instance: InstanceInfo, name: string) => string | undefined) {
+  const primitives = new Map<string, Primitive>();
   for (const module of modules) {
     if (!!module.vhdl !== vhdl) continue;
     for (const instance of module.instances) {
-      const key = vhdl ? instance.module.toLowerCase() : instance.module;
-      if (occupied.has(key) || !isVendorPrimitive(instance.module)) continue;
-      const primitive = primitives.get(key) ?? { name: instance.module, ports: new Map<string, PortInfo>(), parameters: new Map<string, ParameterInfo>() };
-      primitives.set(key, primitive);
+      if (!isVendorPrimitive(instance.module, vhdl)) continue;
+      const name = vhdl ? instance.module.toUpperCase() : instance.module;
+      const library = target(module, instance, name);
+      if (library === undefined) continue;
+      const key = `${library}.${name}`;
+      let primitive = primitives.get(key);
+      if (!primitive) {
+        primitive = { name, library, ports: new Map(), parameters: new Map() };
+        primitives.set(key, primitive);
+      }
+      if (interfaces[name]) continue;
       for (const [index, connection] of (instance.connections ?? []).entries()) {
-        const name = connection.port ?? `port_${index}`;
-        const portKey = vhdl ? name.toLowerCase() : name;
-        if (!primitive.ports.has(portKey)) primitive.ports.set(portKey, { name, direction: primitivePortDirection(name) });
+        const port = connection.port ?? `port_${index}`;
+        const direction = /^IO\d*$/i.test(port) ? "inout" : /^(?:O|Q)\d*$/i.test(port) ? "output" : "input";
+        primitive.ports.set(vhdl ? port.toLowerCase() : port, { name: port, direction });
       }
       for (const [index, override] of (instance.parameterOverrides ?? []).entries()) {
-        const name = override.name ?? `parameter_${index}`;
-        const parameterKey = vhdl ? name.toLowerCase() : name;
-        if (!primitive.parameters.has(parameterKey)) primitive.parameters.set(parameterKey, { name, defaultValue: "0" });
+        const parameter = override.name ?? `parameter_${index}`;
+        primitive.parameters.set(vhdl ? parameter.toLowerCase() : parameter, { name: parameter, defaultValue: "0" });
       }
     }
   }
-  return [...primitives.values()].map(primitive => ({ name: primitive.name, ports: [...primitive.ports.values()], parameters: [...primitive.parameters.values()] }));
+  return primitives.values();
 }
 
-function primitivePortDirection(name: string): string {
-  if (/^IO\d*$/i.test(name)) return "inout";
-  if (/^(?:O|Q)\d*$/i.test(name)) return "output";
-  return "input";
+export function verilogPrimitiveStubs(modules: Iterable<ModuleInfo>, occupied: ReadonlySet<string>): SyntaxStub[] {
+  const primitives = collectPrimitives(modules, false, (_module, _instance, name) => occupied.has(name) ? undefined : "");
+  return Array.from(primitives, ({ name, ports, parameters }) => {
+    const signature = interfaces[name]?.verilog;
+    if (!signature) return { name, source: verilogStub(name, [...ports.values()], [...parameters.values()]) };
+    return { name, source: verilogBlackBox(name, signature.parameters, signature.ports) };
+  });
+}
+
+function vhdlClauses({ generics, ports }: { generics: string[]; ports: string[] }): string {
+  const clause = (kind: string, fields: string[]) => fields.length ? `\n  ${kind} (\n    ${fields.join(";\n    ")}\n  );` : "";
+  return clause("generic", generics) + clause("port", ports);
+}
+
+export function vhdlSyntaxStubs(modules: ModuleInfo[], files: { file: string; library: string; content: string }[], ipStubs: SyntaxStub[]): SyntaxStub[] {
+  const libraries = new Map(files.map(file => [file.file, file.library.toLowerCase()]));
+  const entities = new Set(modules.filter(module => module.vhdl?.entity).map(module => `${libraries.get(module.file)}.${module.name.toUpperCase()}`));
+  const stubs = ipStubs.filter(stub => !entities.has(`work.${stub.name.toUpperCase()}`));
+  for (const stub of stubs) entities.add(`work.${stub.name.toUpperCase()}`);
+  const mappedUnisim = [...libraries.values()].includes("unisim");
+  const needsUnisim = !mappedUnisim && files.some(({ content }) => /\bunisim\b/i.test(content) &&
+    /\b(?:library\s+(?:\w+\s*,\s*)*unisim\b|unisim\s*\.\s*vcomponents\b)/i.test(stripVhdlComments(content)));
+  const componentPackage = "unisim.vcomponents";
+  const primitives = collectPrimitives(modules, true, (module, instance, name) => {
+    if (!instance.library) return needsUnisim && !interfaces[name] ? componentPackage : undefined;
+    if (instance.library !== "work" && instance.library !== "unisim") return undefined;
+    const library = instance.library === "work" ? libraries.get(module.file)! : "unisim";
+    if ((library === "unisim" && mappedUnisim) || entities.has(`${library}.${name}`)) return undefined;
+    return library;
+  });
+  const components: string[] = [];
+  for (const { name, library, ports, parameters } of primitives) {
+    const clauses = interfaces[name] ? vhdlClauses(interfaces[name].vhdl) : vhdlInterface([...ports.values()], [...parameters.values()]);
+    if (library === componentPackage) components.push(`component ${name} is${clauses}\nend component;`);
+    else stubs.push({ name, library, source: `${ieeeContext}entity ${name} is${clauses}\nend entity ${name};\n` });
+  }
+  if (needsUnisim) {
+    for (const [name, signature] of Object.entries(interfaces)) {
+      components.push(`component ${name} is${vhdlClauses(signature.vhdl)}\nend component;`);
+    }
+    stubs.push({ name: "VComponents", library: "unisim", source: `${ieeeContext}package VComponents is\n${components.join("\n")}\nend package;\n` });
+  }
+  return stubs;
 }
 
 export function verilogEntityStubs(modules: Iterable<ModuleInfo>, occupied: ReadonlySet<string>) {
@@ -67,7 +111,7 @@ export function verilogStub(name: string, ports: PortInfo[], parameters: Paramet
   const parameterNames = new Map(parameters.map(parameter => [parameter.name.toLowerCase(), parameter.name]));
   const parametersText = parameters.filter(parameter => validName(parameter.name)).map(parameter => {
     const value = verilogDefault(parameter.defaultValue, parameters, vhdl);
-    return `parameter ${parameter.name}${value === undefined ? "" : ` = ${value}`}`;
+    return `${parameter.name}${value === undefined ? "" : ` = ${value}`}`;
   });
   const portsText = ports.filter(port => validName(port.name) && port.direction).map(port => {
     const kind = port.direction!.toLowerCase();
@@ -76,23 +120,36 @@ export function verilogStub(name: string, ports: PortInfo[], parameters: Paramet
     const mappedWidth = vhdl ? width.replace(/[A-Za-z_]\w*/g, name => parameterNames.get(name.toLowerCase()) ?? name) : width;
     return `${direction} wire ${mappedWidth}${port.name}`;
   });
-  const parameterList = parametersText.length ? ` #(${parametersText.join(", ")})` : "";
-  return `module ${name}${parameterList} (${portsText.join(", ")});\nendmodule\n`;
+  return verilogBlackBox(name, parametersText, portsText);
+}
+
+function verilogBlackBox(name: string, parameters: string[], ports: string[]): string {
+  const parameterList = parameters.length ? ` #(parameter ${parameters.join(", parameter ")})` : "";
+  return `/* verilator lint_save */
+/* verilator lint_off UNUSEDPARAM */
+/* verilator lint_off UNUSEDSIGNAL */
+/* verilator lint_off UNDRIVEN */
+module ${name}${parameterList} (${ports.join(", ")});
+endmodule
+/* verilator lint_restore */
+`;
 }
 
 export function vhdlStub(name: string, ports: PortInfo[], parameters: ParameterInfo[]): string {
+  return `${ieeeContext}entity ${name} is${vhdlInterface(ports, parameters)}\nend entity ${name};\n`;
+}
+
+function vhdlInterface(ports: PortInfo[], parameters: ParameterInfo[]): string {
   const generics = parameters.filter(parameter => validVhdlName(parameter.name)).map(parameter => {
     const value = vhdlDefault(parameter.defaultValue, parameters);
-    return `    ${parameter.name} : integer${value === undefined ? "" : ` := ${value}`}`;
+    return `${parameter.name} : integer${value === undefined ? "" : ` := ${value}`}`;
   });
   const portList = ports.filter(port => validVhdlName(port.name) && port.direction).map(port => {
     const direction = port.direction!.toLowerCase();
     const vhdlDirection = direction === "in" || direction === "input" ? "in" : direction === "inout" ? "inout" : direction === "buffer" ? "buffer" : "out";
-    return `    ${port.name} : ${vhdlDirection} ${vhdlType(port.width)}`;
+    return `${port.name} : ${vhdlDirection} ${vhdlType(port.width)}`;
   });
-  const genericText = generics.length ? `\n  generic (\n${generics.join(";\n")}\n  );` : "";
-  const portText = portList.length ? `\n  port (\n${portList.join(";\n")}\n  );` : "";
-  return `library ieee;\nuse ieee.std_logic_1164.all;\nentity ${name} is${genericText}${portText}\nend entity ${name};\n`;
+  return vhdlClauses({ generics, ports: portList });
 }
 
 function vhdlType(type: string | undefined): string {

@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { series7Primitives } from "../src/model/vendor-primitives";
+import catalogue from "../src/app/unisim-7series.json";
 import { verilogPrimitiveStubs, verilogStub, vhdlStub } from "../src/app/syntax-stubs";
 import { parseFile, parseFileDetail } from "../src/parser";
 
@@ -17,6 +19,15 @@ it("VHDL 黑盒保留端口方向、参数和常见位宽", () => {
   expect(source).toContain("endmodule");
 });
 
+it("UG953 层级名称与两个后端的接口目录一致", () => {
+  expect(series7Primitives).toHaveLength(103);
+  expect(Object.keys(catalogue).sort()).toEqual([...series7Primitives].sort());
+  for (const { verilog, vhdl } of Object.values(catalogue)) {
+    expect(verilog.ports.length).toBeGreaterThan(0);
+    expect(vhdl.ports).toHaveLength(verilog.ports.length);
+  }
+});
+
 it("未知 VHDL 类型不猜测为向量", () => {
   expect(verilogStub("demo", [{ name: "value", direction: "in", width: "custom_record" }], [])).toContain("input wire value");
 });
@@ -30,12 +41,12 @@ it("Verilog IP 黑盒保留输入输出方向和位宽，不包含内部实现",
   expect(source).not.toContain("secret");
 });
 
-it("厂商原语黑盒合并例化端口和参数，真实定义与未知模块不生成 Stub", () => {
+it("7 系列原语使用库中声明的端口顺序和参数默认值，真实定义与未知模块不生成 Stub", () => {
   const modules = parseFileDetail("module top; LUT2 #(.INIT(4'h0)) u_lut(.I0(a), .I1(b), .O(y)); IOBUF u_io(.I(a), .O(y), .T(b), .IO(bus)); BUFG u_buf(.I(a), .O(y)); missing u_missing(); endmodule", "top.sv");
   const stubs = verilogPrimitiveStubs(modules, new Set(["BUFG"]));
   expect(stubs.map(stub => stub.name)).toEqual(["LUT2", "IOBUF"]);
-  expect(stubs[0].source).toContain("module LUT2 #(parameter INIT = 0) (input wire I0, input wire I1, output wire O);");
-  expect(stubs[1].source).toContain("input wire I, output wire O, input wire T, inout wire IO");
+  expect(stubs[0].source).toContain("module LUT2 #(parameter [3:0] INIT = 4'h0) (output O, input I0, input I1);");
+  expect(stubs[1].source).toContain("(output O, inout IO, input I, input T)");
   expect(stubs[0].source).not.toContain("assign");
 });
 

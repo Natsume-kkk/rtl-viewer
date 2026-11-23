@@ -1,24 +1,20 @@
-import { analyzeFileFacts } from "./facts";
-import { runGeneralRules } from "./general-rules";
-import { runGjb10157Rules, runGjb9765Rules } from "./gjb-rules";
-import { ALL_RULE_PREFERENCES, applyRulePreferences } from "./rule-preferences";
+import { checkFile } from "./check-file";
 
 interface FactsWorkerRequest {
   id: number;
   file: string;
   content: string;
+  knownFingerprint?: string;
 }
 
 self.onmessage = (event: MessageEvent<FactsWorkerRequest>) => {
   const { id, file, content } = event.data;
   try {
-    const facts = analyzeFileFacts(file, content);
-    const rawDiagnostics = runGeneralRules(facts, true);
-    rawDiagnostics.push(...(facts.language === "vhdl" ? runGjb9765Rules(facts) : runGjb10157Rules(facts)));
-    const diagnostics = applyRulePreferences(rawDiagnostics, ALL_RULE_PREFERENCES);
-    self.postMessage({ id, file, fingerprint: fingerprint(content), facts, diagnostics });
+    const version = fingerprint(content);
+    const result = version === event.data.knownFingerprint ? null : { fingerprint: version, ...checkFile(file, content) };
+    self.postMessage({ id, result });
   } catch (error) {
-    self.postMessage({ id, file, error: error instanceof Error ? error.message : String(error) });
+    self.postMessage({ id, error: error instanceof Error ? error.message : String(error) });
   }
 };
 

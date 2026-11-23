@@ -1,20 +1,15 @@
 import { GJB10157_RULES, GJB9765_RULES, type GjbRuleDefinition } from "./gjb-catalog";
-import type { FileFacts } from "./facts";
+import { deduplicateDiagnostics } from "./diagnostics";
+import { parameterSites, type FileFacts } from "./facts";
 import type { RuleDiagnostic } from "./general-rules";
-import { declaredWidth, expressionWidth, signalWidths } from "./width";
+import { portWidth, expressionWidth, signalWidths } from "./width";
 
 export function runProjectRules(files: FileFacts[]): RuleDiagnostic[] {
   const diagnostics: RuleDiagnostic[] = [];
   const parameters = new Map<string, { file: string; scope: string }>();
   for (const facts of files.filter(item => item.language === "verilog")) {
-    const declarations = [
-      ...facts.declarations.filter(item => item.kind === "parameter").map(item => ({ name: item.name, line: item.line, scope: item.scope })),
-      ...facts.parameters.map(item => ({ name: item.name, line: item.line ?? 1, scope: item.scope })),
-    ];
-    const seen = new Set<string>();
-    for (const parameter of declarations) {
-      const scope = parameter.scope ?? "";
-      if (!seen.add(`${parameter.line}|${scope}|${parameter.name}`)) continue;
+    for (const parameter of parameterSites(facts)) {
+      const scope = parameter.scope;
       const previous = parameters.get(parameter.name);
       if (previous && previous.file !== facts.file) emit(diagnostics, GJB10157_RULES, facts, "A-2-7", parameter.line, `参数“${parameter.name}”在模块“${previous.scope}”（${previous.file}）和“${scope}”中重复命名。`);
       else parameters.set(parameter.name, { file: facts.file, scope });
@@ -42,6 +37,7 @@ export function runProjectRules(files: FileFacts[]): RuleDiagnostic[] {
     }
   }
   for (const facts of files) {
+    const widths = new Map<string, Map<string, number>>();
     for (const instance of facts.instances) {
       const key = bindingKey(facts, instance.module);
       const definition = definitions.get(key) ?? (facts.language === "verilog" && !seenDefinitions.has(key)
@@ -49,7 +45,8 @@ export function runProjectRules(files: FileFacts[]): RuleDiagnostic[] {
       if (!definition || definition.conflict) continue;
       const childPorts = definition.ports;
       if (!childPorts.length) continue;
-      const parentWidths = signalWidths(facts, instance.scope);
+      const parentWidths = widths.get(instance.scope) ?? signalWidths(facts, instance.scope);
+      widths.set(instance.scope, parentWidths);
       const named = instance.connections.some(connection => connection.port);
       for (const connection of instance.connections) {
         if (facts.language === "verilog" && connection.expr.trim() && !/^[A-Za-z_]\w*$/.test(connection.expr.trim())) {
@@ -73,7 +70,7 @@ export function runProjectRules(files: FileFacts[]): RuleDiagnostic[] {
         }
         if (!connection) return;
         const parentWidth = expressionWidth(connection.expr, parentWidths);
-        const childWidth = declaredWidth(port.width);
+        const childWidth = portWidth(port);
         if (parentWidth !== undefined && childWidth !== undefined && parentWidth !== childWidth) {
           emit(diagnostics, GJB10157_RULES, facts, "R-10-1", connection.line, `端口“${port.name}”位宽为 ${childWidth}，连接信号位宽为 ${parentWidth}。`);
         }
@@ -84,7 +81,7 @@ export function runProjectRules(files: FileFacts[]): RuleDiagnostic[] {
       });
     }
   }
-  return diagnostics;
+  return deduplicateDiagnostics(diagnostics);
 }
 
 function emit(diagnostics: RuleDiagnostic[], definitions: GjbRuleDefinition[], facts: FileFacts, id: string, line: number, message: string): void {

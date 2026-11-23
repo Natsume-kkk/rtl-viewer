@@ -2,12 +2,33 @@ import { expect, it } from "vitest";
 import { analyzeFileFacts } from "../src/analysis/facts";
 import { runProjectRules } from "../src/analysis/project-rules";
 
+it("已知标量与向量检查两个方向，自定义和整数端口保持未知", () => {
+  const top = analyzeFileFacts("top.sv", "module top(input s, input [7:0] v); child u(.narrow(v),.big(s),.typed(v),.count(v)); endmodule");
+  for (const text of [
+    "module child(input wire narrow, input [7:0] big, input custom_t typed, input integer count); endmodule",
+    "module child(narrow,big,typed,count); input narrow; input [7:0] big; input custom_t typed; input integer count; endmodule",
+  ]) {
+    const result = runProjectRules([analyzeFileFacts("child.sv", text), top]).filter(item => item.ruleId === "10157-R-10-1");
+    expect(result.map(item => item.message)).toEqual(["端口“narrow”位宽为 1，连接信号位宽为 8。", "端口“big”位宽为 8，连接信号位宽为 1。"]);
+  }
+});
+
 it("跨文件参数重名和确定例化问题进入项目级诊断", () => {
   const files = [
     analyzeFileFacts("a.v", "module a; parameter WIDTH = 8; endmodule"),
     analyzeFileFacts("b.v", "module b; parameter WIDTH = 16; endmodule"),
   ];
   expect(runProjectRules(files).filter(item => item.ruleId === "10157-A-2-7")).toHaveLength(1);
+});
+
+it("参数化模块头与端口分开，以参数的实际声明行报告一次", () => {
+  const make = (name: string) => analyzeFileFacts(name + ".v", `module ${name} #(
+  parameter FIRST=1,
+  parameter SECOND=2
+) (input clk, output q); endmodule`);
+  const diagnostics = runProjectRules([make("a"), make("b")]).filter(item => item.ruleId === "10157-A-2-7");
+  expect(diagnostics.map(item => item.line)).toEqual([2, 3]);
+  expect(diagnostics.map(item => item.message).join(" ")).not.toContain("“q”");
 });
 
 it("例化表达式、确定位宽差异和双向直连按实际端口检查", () => {

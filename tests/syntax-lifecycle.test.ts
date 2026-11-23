@@ -9,8 +9,9 @@ import { syntaxReportCsv, syntaxReportHtml } from "../src/app/syntax-report";
 import { filePathKey, indexedFilePath } from "../src/file-path";
 import { parseFile, parseFileDetail, scanStructure } from "../src/parser";
 import { syntaxDependencyFiles } from "../src/app/syntax-order";
+import { configuredLibraries } from "../src/app/syntax-options";
 import { syntaxScope } from "../src/app/syntax-scope";
-import { verilogEntityStubs, verilogPrimitiveStubs, vhdlPrimitiveStubs } from "../src/app/syntax-stubs";
+import * as syntaxStubs from "../src/app/syntax-stubs";
 import { createStructureScanner } from "../src/app/structure-scanner";
 
 // 执行真实入口函数，仅替换桌面 IO 与周边界面；避免加载整个 Monaco 应用。
@@ -23,10 +24,10 @@ function setup() {
   const old: SyntaxCheckResult = { requestId: 1, checkedFiles: 1, cancelled: false, backends: [{ name: "verilator", version: "old", files: 1, status: "completed" }], diagnostics: [] };
   panel.finish(old);
   const context = vm.createContext({
-    window, Date, filePathKey, indexedFilePath, syntaxScope, createStructureScanner, verilogEntityStubs, verilogPrimitiveStubs, vhdlPrimitiveStubs, parseFile, parseFileDetail,
+    window, Date, filePathKey, indexedFilePath, configuredLibraries, syntaxScope, createStructureScanner, loadSyntaxStubs: async () => syntaxStubs, parseFile, parseFileDetail,
     syntaxScopeScanner: undefined, syntaxBackendStarted: false, activeTopFiles: new Set(), activeTopology: [], effectiveAnalysisTop: () => undefined,
     state: { folder: "D:/p", ips: [], structures: new Map(), contents: new Map(), definitionPreferences: new Map() },
-    projectReady: true, syntaxRefreshTimer: undefined, syntaxSerial: 1, runningSyntaxRequest: 0, syntaxChangedWhileRunning: false,
+    projectReady: true, scanIssues: [], syntaxRefreshTimer: undefined, syntaxSerial: 1, runningSyntaxRequest: 0, syntaxChangedWhileRunning: false,
     syntaxOptions: { ...emptySyntaxCheckOptions }, lastSyntaxOptions: { ...emptySyntaxCheckOptions }, lastSyntaxResult: old,
     validateSyntaxOptions: () => [], moduleMetadataLoader: { invalidateIps() {} }, groups: [], analysisScope: "project",
     projectHdlFiles: vi.fn(() => ["D:/p/a.sv"]), analysisHdlFiles: vi.fn(() => ["D:/p/a.sv"]),
@@ -58,6 +59,16 @@ it.each([false, true])("删除最后一个文件取消在飞检查，迟到结�
   await pending;
   expect(context.lastSyntaxResult.checkedFiles).toBe(0);
   expect(panel.indicator).toMatchObject({ running: false, stale: false, failed: false });
+});
+
+it("从桌面导出时保留工程载入问题，未知目录不增加已发现 HDL 数量", async () => {
+  const { context } = setup();
+  context.scanIssues = [{ file: "D:/p/bad.v", reason: "编码损坏", hdl: true }, { file: "D:/p/denied", reason: "拒绝访问" }];
+  await context.exportSyntaxReport("csv");
+  const csv = context.writeFile.mock.calls[0][1];
+  expect(csv).toContain('"全部工程","2","2","0"');
+  expect(csv).toContain('"LoadIssue","D:/p/bad.v","编码损坏"');
+  expect(csv).toContain('"LoadIssue","D:/p/denied","拒绝访问"');
 });
 
 it("取消未保存结构扫描时终止 Worker，旧任务不发布范围或启动后端", async () => {
@@ -123,7 +134,7 @@ it("桌面检查为 Verilog 和 VHDL 厂商原语生成接口黑盒", async () =
   const { context, old } = setup();
   const sources = new Map([
     ["D:/p/a.sv", "module top(input d, output q); BUFG u_buf(.I(d), .O(q)); endmodule"],
-    ["D:/p/b.vhd", "entity vtop is end; architecture rtl of vtop is begin u_buf:entity work.BUFG port map(I=>'0',O=>open); end;"],
+    ["D:/p/b.vhd", "library unisim; use unisim.vcomponents.all; entity vtop is end; architecture rtl of vtop is begin u_buf:entity unisim.BUFG port map(I=>'0',O=>open); end;"],
   ]);
   context.state.contents = new Map([...sources].map(([file, content]) => [file, { content }]));
   context.state.structures = new Map([...sources].map(([file, content]) => [file, scanStructure(content, file)]));
@@ -132,11 +143,11 @@ it("桌面检查为 Verilog 和 VHDL 厂商原语生成接口黑盒", async () =
   expect(await context.runProjectSyntaxCheck()).toBe(true);
   const stubs = context.runSyntaxCheck.mock.calls[0][5];
   expect(stubs.map((stub: { name: string }) => stub.name)).toContain("BUFG");
-  expect(stubs.find((stub: { name: string }) => stub.name === "BUFG").source).toContain("input wire I, output wire O");
+  expect(stubs.find((stub: { name: string }) => stub.name === "BUFG").source).toContain("(output O, input I)");
   const vhdlStubs = context.runSyntaxCheck.mock.calls[0][8];
-  expect(vhdlStubs.map((stub: { name: string }) => stub.name)).toEqual(["BUFG"]);
-  expect(vhdlStubs[0].source).toContain("I : in std_logic");
-  expect(vhdlStubs[0].source).toContain("O : out std_logic");
+  expect(vhdlStubs.map((stub: { name: string; library: string }) => [stub.library, stub.name])).toEqual([["unisim", "BUFG"], ["unisim", "VComponents"]]);
+  expect(vhdlStubs[0].source).toContain("I : in std_ulogic");
+  expect(vhdlStubs[0].source).toContain("O : out std_ulogic");
 });
 
 it("调用失败后导出旧结果仍记录过期和失败，成功重试后清除失败", async () => {

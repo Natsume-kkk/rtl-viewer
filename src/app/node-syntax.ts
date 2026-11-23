@@ -27,20 +27,21 @@ interface ProcessResult {
   failedExit?: boolean;
 }
 
-export function runNodeSyntaxCheck(request: NodeCheckRequest): SyntaxCheckResult {
+export function runNodeSyntaxCheck(request: NodeCheckRequest, readSource = readNodeSource): SyntaxCheckResult {
   const root = path.resolve(request.root);
   const packagedTools = path.join(path.dirname(fileURLToPath(import.meta.url)), "tools/windows-x64");
   const tools = process.env.RTL_VIEWER_TOOLS ?? (fs.existsSync(packagedTools) ? packagedTools : path.resolve("tools/windows-x64"));
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "rtl-lint-"));
   try {
     const snapshots = prepareSnapshots(request.snapshots ?? [], root, work);
+    const libraries = new Map(request.options.vhdlLibraries.map(mapping => [pathKey(path.resolve(mapping.file)), mapping.library.toLowerCase()]));
     const files = request.files.map(file => {
       const actual = path.resolve(file);
       if (!actual.startsWith(root + path.sep) || !fs.statSync(actual).isFile()) throw new Error(`文件不在当前工程内：${file}`);
       const kind = /\.(?:v|sv)$/i.test(actual) ? "verilog" : /\.(?:vhd|vhdl)$/i.test(actual) ? "vhdl" : "header";
-      return { actual, kind, library: request.options.vhdlLibraries.find(mapping => path.resolve(mapping.file) === actual)?.library.toLowerCase() ?? "work" };
+      return { actual, kind, library: libraries.get(pathKey(actual)) ?? "work" };
     }).filter(file => file.kind !== "header" || /\.(?:vh|svh)$/i.test(file.actual))
-      .map(file => ({ ...file, display: snapshots.overlays.get(file.actual) ?? stageSource(file.actual, root, work, readNodeSource(file.actual), snapshots.originals) }));
+      .map(file => ({ ...file, display: snapshots.overlays.get(file.actual) ?? stageSource(file.actual, root, work, readSource(file.actual), snapshots.originals) }));
     const verilog = orderVerilogFiles(files.filter(file => file.kind === "verilog"), file => readNodeSource(file.display));
     const vhdl = files.filter(file => file.kind === "vhdl");
     const diagnostics: SyntaxDiagnostic[] = [];
@@ -85,17 +86,15 @@ export function runNodeSyntaxCheck(request: NodeCheckRequest): SyntaxCheckResult
       seen.add(key);
       return true;
     });
-    if (unique.length > 5000) {
-      unique.length = 4999;
-      unique.push(systemDiagnostic("", "诊断数量超过 5000，其余结果已省略"));
-    }
+    const omittedDiagnostics = Math.max(0, unique.length - 5000);
+    unique.length -= omittedDiagnostics;
     const checkedSources = new Map(files.map(file => [normalize(file.actual), file.display]));
     explainVerilatorSyntax(unique, file => {
       const source = checkedSources.get(normalize(file));
       if (!source) return undefined;
       try { return readNodeSource(source); } catch { return undefined; }
     });
-    return { requestId: request.requestId, diagnostics: unique, checkedFiles, backends, cancelled: false };
+    return { requestId: request.requestId, diagnostics: unique, omittedDiagnostics, checkedFiles, backends, cancelled: false };
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
@@ -151,11 +150,16 @@ function runGhdl(tools: string, root: string, work: string, files: { actual: str
   const stubDirectory = path.join(ghdlWork, "stubs");
   fs.mkdirSync(stubDirectory, { recursive: true });
   const stubFiles = stubs.map(stub => {
-    const actual = path.join(stubDirectory, `${stub.name}.vhd`);
+    const library = stub.library?.toLowerCase() ?? "work";
+    if (!/^[a-z_]\w*$/i.test(library) || !/^[a-z_]\w*$/i.test(stub.name)) throw new Error("VHDL 黑盒名称或逻辑库名称无效");
+    const directory = path.join(stubDirectory, library);
+    fs.mkdirSync(directory, { recursive: true });
+    const actual = path.join(directory, `${stub.name}.vhd`);
     fs.writeFileSync(actual, stub.source);
-    return { actual, display: actual, library: "work" };
+    return { actual, display: actual, library };
   });
   const ordered = orderVhdlFiles([...stubFiles, ...files], file => readNodeSource(file.display));
+  const libraryPaths = [...new Set(ordered.map(file => file.library))].map(library => `-P${normalize(path.join(ghdlWork, library))}`);
   const output: string[] = [];
   let timedOut = false;
   let checkedFiles = 0;
@@ -163,8 +167,7 @@ function runGhdl(tools: string, root: string, work: string, files: { actual: str
     const libraryWork = path.join(ghdlWork, file.library);
     fs.mkdirSync(libraryWork, { recursive: true });
     const args = ["-a", "--std=08", "-fsynopsys", `--work=${file.library}`, `--workdir=${normalize(libraryWork)}`];
-    for (const library of new Set(ordered.map(item => item.library))) args.push(`-P${normalize(path.join(ghdlWork, library))}`);
-    args.push(...options.ghdlArgs, file.display);
+    args.push(...options.ghdlArgs, ...libraryPaths, file.display);
     const result = run(path.join(tools, "ghdl", "bin", "ghdl.exe"), args, root, tools, 60_000);
     output.push(result.output);
     if (result.timedOut) {

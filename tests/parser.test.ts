@@ -373,7 +373,7 @@ BEGIN
 END ARCHITECTURE;
 `;
     const mods = parseFile(src, "t.vhd");
-    expect(mods[0].instances).toEqual([{ module: "SUB_MOD", inst: "U1", line: 4 }]);
+    expect(mods[0].instances).toEqual([{ module: "SUB_MOD", inst: "U1", library: "work", line: 4 }]);
   });
 
   it("generic map 与 port map 并列、跨行的例化", () => {

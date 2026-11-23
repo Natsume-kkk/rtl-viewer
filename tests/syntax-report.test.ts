@@ -5,6 +5,19 @@ import { analyzeFileFacts } from "../src/analysis/facts";
 import { emptySyntaxCheckOptions } from "../src/ipc";
 import { diagnosticDisplayMessage } from "../src/app/diagnostic-display";
 
+it("报告记录已发现、选中、完成分析的文件数及工程级载入失败，截断独立于诊断", () => {
+  const context = { scope: { name: "当前顶层 top", discoveredHdl: 6, selectedHdl: 3 }, facts: [], issues: [{ file: "bad.v", reason: "<编码错误>" }] };
+  const limited = { ...result, omittedDiagnostics: 7 };
+  const html = syntaxReportHtml("root", limited, new Date(), context);
+  expect(html).toContain("已发现 6 个 HDL 文件");
+  expect(html).toContain("选中 3 个");
+  expect(html).toContain("纳入统计 0 个");
+  expect(html).toContain("&lt;编码错误&gt;");
+  expect(html).toContain("另有 7 条外部诊断已省略");
+  expect(syntaxReportCsv(limited)).toContain('"OmittedExternalDiagnostics","7"');
+  expect(syntaxReportCsv(limited, context)).toContain('"LoadIssue","bad.v","<编码错误>"');
+});
+
 const result: SyntaxCheckResult = {
   requestId: 3,
   checkedFiles: 1,

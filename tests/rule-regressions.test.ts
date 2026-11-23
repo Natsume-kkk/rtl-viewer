@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { checkFile } from "../src/analysis/check-file";
 import { analyzeFileFacts } from "../src/analysis/facts";
 import { runGeneralRules } from "../src/analysis/general-rules";
 import { runGjb10157Rules, runGjb9765Rules } from "../src/analysis/gjb-rules";
@@ -7,6 +8,114 @@ const verilog = (source: string, file = "demo.v") => runGjb10157Rules(analyzeFil
 const vhdl = (source: string, file = "demo.vhd") => runGjb9765Rules(analyzeFileFacts(file, source));
 const ids = (source: string, file = "demo.v") => verilog(source, file).map(item => item.ruleId);
 const vhdlIds = (source: string, file = "demo.vhd") => vhdl(source, file).map(item => item.ruleId);
+
+it("限制类型提示定位声明对象，系统函数、转义名字和文本不触发", () => {
+  const source = [
+    "module demo(input wire clk);",
+    "  logic signed [7:0] ready;",
+    "  time timestamp;",
+    "  initial $display(\"logic bit time\", $time, $realtime); // logic fake;",
+    "  wire tag$time, \\debug.logic ;",
+    "  `define SHOW $time",
+    "  bit [3:0]",
+    "    count;",
+    "endmodule",
+  ].join("\n");
+  const diagnostics = verilog(source).filter(item => item.ruleId === "10157-R-2-8");
+  expect(diagnostics.map(({ line, column }) => [line, column])).toEqual([[2, 3], [3, 3], [7, 3]]);
+  for (const [i, [type, name]] of [["logic", "ready"], ["time", "timestamp"], ["bit", "count"]].entries()) {
+    expect(diagnostics[i].message).toContain(type);
+    expect(diagnostics[i].message).toContain(name);
+    expect(diagnostics[i].message).toContain("GJB 10157");
+  }
+});
+
+it("缺赋值提示定位具体信号和分支，复杂分支只陈述能确定的事实", () => {
+  const source = ["module demo(input en, d, output reg q, r, covered);", "always @* begin", "  covered = d;", "  if (en) q = d;", "  if (!en) r = d;", "end", "endmodule"].join("\n");
+  const gaps = runGeneralRules(analyzeFileFacts("demo.v", source)).filter(d => d.ruleId === "VLG-SY-004");
+  expect(gaps.map(d => d.line)).toEqual([4, 5]);
+  expect(gaps[0].message).toMatch(/“en”.*不成立.*“q”.*保留原值.*锁存器/);
+  expect(gaps[1].message).toContain("“r”");
+  expect(gaps.some(d => d.message.includes("covered"))).toBe(false);
+  const conditional = "module demo; always @* case(sel) 1: q = a; default: r = b; endcase endmodule";
+  const complex = runGeneralRules(analyzeFileFacts("demo.v", conditional)).filter(d => d.ruleId === "VLG-SY-004");
+  expect(complex.map(d => d.message)).toEqual([expect.stringContaining("“q”"), expect.stringContaining("“r”")]);
+  expect(complex.every(d => !d.message.includes("不成立"))).toBe(true);
+  const bounded = "module demo; always @* begin if(en) q=d; for(i=0;i<4;i=i+1) q=a[i]; end endmodule";
+  expect(runGeneralRules(analyzeFileFacts("demo.v", bounded)).filter(d => d.ruleId === "VLG-SY-004").every(d => !d.message.includes("不成立时"))).toBe(true);
+});
+
+it("锁存器混写建议只指向同一组合块内赋值覆盖不同的信号", () => {
+  const separate = "module demo(input en, d, output reg q, y); always @* if(en) q=d; always @* y=d; endmodule";
+  expect(ids(separate)).not.toContain("10157-A-7-1");
+  const mixed = separate.replace("if(en) q=d; always @* y=d;", "begin if(en) q=d; y=d; end");
+  expect(verilog(mixed)).toContainEqual(expect.objectContaining({ ruleId: "10157-A-7-1", message: expect.stringMatching(/“q”.*“y”/) }));
+});
+
+it("直接赋值的截断提示保留目标、来源和实际丢失的高位", () => {
+  const diagnostic = verilog("module demo(input [31:0] din, output clipped); assign clipped = din; endmodule").find(d => d.ruleId === "10157-R-10-2");
+  expect(diagnostic?.message).toBe("赋值目标“clipped”为 1 位，右侧“din”为 32 位，只会保留最低位。");
+});
+
+it("通用与 GJB 的多声明和 VHDL 缺赋值各显示一次并保留关联条款", () => {
+  const declarations = checkFile("demo.v", "module demo;\nwire a,b;\nendmodule").diagnostics.filter(d => ["VLG-ST-007", "10157-A-1-7"].includes(d.ruleId));
+  expect(declarations).toHaveLength(1);
+  expect(declarations[0].relatedRuleIds).toEqual(["VLG-ST-007", "10157-A-1-7"]);
+  const source = "architecture rtl of demo is begin process(all) begin\n  if enable = '1' then q <= d; end if;\nend process; end;";
+  const gaps = checkFile("demo.vhd", source).diagnostics.filter(d => d.relatedRuleIds?.includes("9765-4.2-f"));
+  expect(gaps).toHaveLength(1);
+  expect(gaps[0]).toMatchObject({ line: 2, message: expect.stringMatching(/enable.*不成立.*“q”/) });
+});
+
+it("错误进制的 case 标签保留分析结果，覆盖率保持未知", () => {
+  for (const label of ["2'b2", "3'o8", "4'da"]) {
+    const facts = analyzeFileFacts("demo.v", `module demo(input sel); always @* case(sel) ${label}: q=1; endcase endmodule`);
+    expect(facts.cases[0].fullyCovered).toBe(false);
+    expect(runGjb10157Rules(facts)).toContainEqual(expect.objectContaining({ ruleId: "10157-R-9-6", message: expect.stringContaining(label) }));
+  }
+});
+
+it("敏感列表的分隔符与语句内运算独立，列出所有遗漏信号", () => {
+  const source = "module demo(input a,b,c,d,e,f, output reg q); always @(a) q=b|c|d|e|f; endmodule";
+  expect(ids(source)).not.toContain("10157-R-11-5");
+  expect(verilog(source).filter(item => item.ruleId === "10157-R-13-9")).toHaveLength(5);
+  expect(ids(source.replace("@(a)", "@(a\n | b)"))).toContain("10157-R-11-5");
+});
+
+it("分别识别 VHDL 条件末尾的 else、延迟语句和进制字面量", () => {
+  const wrap = (body: string) => `architecture rtl of demo is begin process(all) begin ${body} end process; end;`;
+  const complete = "if a then if b then q<=x; else q<=y; end if; elsif c then q<=y; else q<=x; end if;";
+  expect(vhdlIds(wrap(complete))).not.toContain("9765-4.8-d");
+  expect(vhdlIds(wrap(complete.replace("else q<=y; end if;", "end if;")))).toContain("9765-4.8-d");
+  expect(vhdlIds(wrap("q <= 16#10#;"))).not.toContain("9765-4.12-a");
+  for (const body of ["q <= a after 5 ns;", "wait for 5 ns;"]) expect(vhdlIds(wrap(body))).toContain("9765-4.12-a");
+});
+
+it("异步置位和清零必须有两个独立的有效控制，普通时钟多路选择不视为状态机", () => {
+  const reset = "module demo(input clk,reset_n,preset_n,d,output reg q); always @(posedge clk or negedge reset_n) if(!reset_n) q<=0; else q<=d; endmodule";
+  const both = reset.replace("or negedge reset_n)", "or negedge reset_n or negedge preset_n)").replace("else q<=d", "else if(!preset_n) q<=1; else q<=d");
+  expect(ids(reset)).not.toContain("10157-A-5-4");
+  expect(ids(both)).toContain("10157-A-5-4");
+  expect(ids(both.replace("or negedge preset_n", ""))).not.toContain("10157-A-5-4");
+  const mux = "module demo(input clk, sel, output reg q); always @(posedge clk) case(sel) 0:q<=1; default:q<=0; endcase endmodule";
+  expect(ids(mux)).not.toContain("10157-R-14-2");
+  expect(ids(mux)).not.toContain("10157-R-14-3");
+});
+
+it("VHDL 的驱动与引用按 architecture 区分，名称不区分大小写", () => {
+  const unit = (arch: string, entity: string) => `architecture ${arch} of ${entity} is signal DATA:bit; begin process(all) begin q<=data; end process; end;`;
+  const source = ["entity A is port(q:out bit); end;", "entity B is port(q:out bit); end;", unit("rtl","A"), unit("rtl","B"), unit("sim","A")].join("\n");
+  expect(vhdlIds(source)).not.toContain("9765-4.4-b");
+  expect(vhdlIds(source)).not.toContain("9765-4.6-f");
+  expect(runGeneralRules(analyzeFileFacts("demo.vhd", source)).map(item => item.ruleId)).not.toContain("VHD-SY-004");
+});
+
+it("VHDL 同一架构内用作复位的时钟进入 4.10-h", () => {
+  const edge = "process(sys_clk) begin if rising_edge(sys_clk) then a<=d; end if; end process;";
+  const clear = "process(clk,sys_clk) begin if sys_clk='1' then q<='0'; elsif rising_edge(clk) then q<=d; end if; end process;";
+  expect(vhdlIds(`architecture rtl of demo is begin ${edge} ${clear} end;`)).toContain("9765-4.10-h");
+  expect(vhdlIds(`architecture rtl of demo is begin ${edge} end; architecture sim of demo is begin ${clear} end;`)).not.toContain("9765-4.10-h");
+});
 
 it("自动敏感列表不误报，显式列表检查条件中的信号并排除常量", () => {
   expect(ids("module demo(input a, output reg y); always @(*) y=a; endmodule")).not.toContain("10157-R-13-9");
@@ -85,8 +194,12 @@ endmodule`;
   expect(diagnostics.some(item => item.ruleId === "10157-A-3-1" || item.ruleId === "10157-A-3-2")).toBe(false);
   expect(diagnostics.map(item => item.ruleId)).not.toContain("10157-A-9-1");
   expect(diagnostics.map(item => item.ruleId)).not.toContain("10157-A-11-4");
-  expect(ids("module demo(input wire [7:0] a, input wire sel, output wire q); assign q = a[0] && sel; endmodule")).toContain("10157-A-9-1");
-  expect(ids("module demo(input wire [7:0] a, input wire sel, output reg q); always @* if (a[0]) q = 1'b1; else q = 1'b0; endmodule")).toContain("10157-A-11-4");
+  for (const expr of ["a[0]", "a[sel]", "(a == 8'd0)"]) {
+    expect(ids(`module demo(input wire [7:0] a, input wire sel, output wire q); assign q = ${expr} && sel; endmodule`)).not.toContain("10157-A-9-1");
+    expect(ids(`module demo(input wire [7:0] a, input wire sel, output reg q); always @* if (${expr}) q = 1'b1; endmodule`)).not.toContain("10157-A-11-4");
+  }
+  expect(ids("module demo(input [7:0] a, input sel, output q); assign q = a && sel; endmodule")).toContain("10157-A-9-1");
+  expect(ids("module demo(input [7:0] a, output reg q); always @* if (a) q=1'b1; endmodule")).toContain("10157-A-11-4");
   expect(vhdlIds("package pkg is end;")).not.toContain("9765-4.2-a");
   expect(vhdlIds("entity demo is end; architecture rtl of demo is begin u: entity work.child port map(o => open); end;")).not.toContain("9765-4.1-b");
   expect(vhdlIds("entity demo is end; architecture rtl of demo is begin process(a) begin q <= d; end process; end;")).not.toContain("9765-4.2-d");
@@ -251,6 +364,28 @@ it("状态 default 和 parameter 字面量按条款目标检查", () => {
   expect(ids("module demo; parameter P = 1'b1; endmodule")).not.toContain("10157-A-9-2");
 });
 
+it("两段式状态机按寄存器与下一状态的连接定位，default 可以在中间", () => {
+  const source = `module demo(input clk); reg state, next_state;
+always @(posedge clk) state <= next_state;
+always @* case(state) default: next_state = state; 0: next_state = 1'b1; endcase
+endmodule`;
+  expect(ids(source)).toContain("10157-R-14-2");
+  expect(ids(source.replace("default: next_state = state", "default: next_state = 1'b0"))).not.toContain("10157-R-14-2");
+});
+
+it("三元运算的条件按表达式实际位宽检查", () => {
+  const check = (condition: string) => ids(`module demo(input [3:0] bus, input a,b, output q); assign q = ${condition} ? a : b; endmodule`);
+  expect(check("bus")).toContain("10157-A-11-4");
+  for (const condition of ["bus[1]", "(bus != 4'b0)", "(|bus)"]) expect(check(condition)).not.toContain("10157-A-11-4");
+});
+
+it("VHDL 的 case 完整覆盖只采用当前架构与所属实体中的类型", () => {
+  const design = (entity: string, type: string) => `entity ${entity} is port(sel:in ${type}); end;
+architecture rtl of ${entity} is begin process(all) begin case sel is when '0' => q<=a; when '1' => q<=b; end case; end process; end;`;
+  const facts = analyzeFileFacts("both.vhd", design("first", "bit") + "\n" + design("second", "std_logic"));
+  expect(facts.cases.map(item => item.fullyCovered)).toEqual([true, false]);
+});
+
 it("端口和声明注释按就近位置判断，文件头不再掩盖缺失", () => {
   const source = `-- file header
 entity demo is
@@ -334,5 +469,5 @@ it("互斥 generate 分支的驱动不冲突，各分支内与独立驱动仍可
 it("Verilog 位宽按精确名字查找，标量 Data 不使用向量 data 的位宽", () => {
   const facts = analyzeFileFacts("m.sv", "module m(input wire [7:0] data, input wire d, output wire [3:0] q); wire Data; assign Data = d; assign q = Data; endmodule");
   expect(runGjb10157Rules(facts).filter(item => item.ruleId === "10157-R-10-2").map(item => item.message))
-    .toEqual(["赋值目标位宽为 4，表达式位宽为 1。"]);
+    .toEqual(["赋值目标“q”为 4 位，右侧“Data”为 1 位，赋值时会扩展到 4 位。"]);
 });

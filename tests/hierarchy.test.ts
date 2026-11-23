@@ -7,6 +7,7 @@ function buildFromFiles(
   files: Record<string, string>,
   xci: { name: string; file: string }[] = [],
   topName?: string,
+  libraries?: ReadonlyMap<string, string>,
 ) {
   const index = new ModuleIndex();
   const structures = new Map<string, ReturnType<typeof scanStructure>>();
@@ -16,7 +17,7 @@ function buildFromFiles(
     structures.set(file, mods);
   }
   for (const ip of xci) index.addIp(ip.name, ip.file);
-  return buildHierarchy(index, structures, topName);
+  return buildHierarchy(index, structures, topName, libraries);
 }
 
 describe("层级树构建", () => {
@@ -233,6 +234,38 @@ end architecture;`,
       expect(node.moduleName).toBe(name);
       expect(node.kind, `${name} 应为 unresolved 而非原语`).toBe("unresolved");
     }
+  });
+
+  it("UG953 中曾漏掉的原语归入层级，拼写错误和重复定义保持可见", () => {
+    const primitives = ["CAPTUREE2", "CFGLUT5", "DCIRESET", "FRAME_ECCE2", "IN_FIFO", "LUT6_2", "OUT_FIFO", "RAM32X1S_1", "RAM64X1S_1", "USR_ACCESSE2"];
+    const unknown = ["LUT6_20", "LUT9", "GTXcustom", "lut6_2"];
+    const calls = [...primitives, ...unknown].map((name, i) => `${name} u${i}();`).join("\n");
+    const files = { "top.sv": `module top;\n${calls}\nendmodule` };
+    const kinds = (sources: Record<string, string>) => buildFromFiles(sources, [], "top").tops[0].children.map(node => node.kind);
+    expect(kinds(files)).toEqual([...primitives.map(() => "primitive"), ...unknown.map(() => "unresolved")]);
+    expect(kinds({ ...files, "user.sv": "module LUT6_2; endmodule" })[5]).toBe("module");
+    expect(kinds({ ...files, "a.sv": "module LUT6_2; endmodule", "b.sv": "module LUT6_2; endmodule" })[5]).toBe("unresolved");
+  });
+
+  it("VHDL 的库限定区分工程同名实体、UNISIM 原语和其他库的缺失定义", () => {
+    const files = {
+      "top.vhd": "entity top is end; architecture rtl of top is begin a:entity work.BUFG port map(i=>'0'); b:entity Unisim.bufg port map(i=>'0'); c:entity other.BUFG port map(i=>'0'); end;",
+      "local.vhd": "entity BUFG is end;",
+    };
+    const nodes = buildFromFiles(files, [], "top").tops[0].children;
+    expect(nodes.map(node => [node.kind, node.file])).toEqual([["module", "local.vhd"], ["primitive", undefined], ["unresolved", undefined]]);
+    const mapped = buildFromFiles({ ...files, "vendor.vhd": "entity BUFG is end;" }, [], "top", new Map([["vendor.vhd", "UNISIM"]]));
+    expect(mapped.tops[0].children.map(node => node.file)).toEqual(["local.vhd", "vendor.vhd", undefined]);
+  });
+
+  it("UNISIM 中拼错的单元不能绑定到其他库的同名工程模块", () => {
+    const files = {
+      "top.vhd": "entity top is end; architecture rtl of top is begin u:entity unisim.LUT6_20 port map(x=>'0'); end;",
+      "local.vhd": "entity LUT6_20 is end;",
+    };
+    const node = buildFromFiles(files, [], "top").tops[0].children[0];
+    expect(node.kind).toBe("unresolved");
+    expect(node.file).toBeUndefined();
   });
 
   it("真实 UNISIM 原语族名仍识别为原语叶子", () => {

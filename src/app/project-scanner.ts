@@ -43,7 +43,7 @@ export function createProjectScanner(ctx: ProjectScanContext) {
           ctx.contents.set(file, content);
           ctx.structures.set(file, modules);
         }
-      } catch (error) { if (!current()) return; issues.push({ file, reason: String(error) }); }
+      } catch (error) { if (!current()) return; issues.push({ file, reason: String(error), hdl: true }); }
       if (++done % 8 === 0 || done === hdl.length) {
         ctx.progress(`解析结构 ${done}/${hdl.length}`);
         await new Promise(resolve => setTimeout(resolve, 0));

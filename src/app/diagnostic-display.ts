@@ -1,3 +1,4 @@
+import { assignmentWidthEffect } from "../analysis/diagnostics";
 import type { SyntaxDiagnostic } from "../ipc";
 import { KEYWORDS, stripComments } from "../parser/verilog";
 
@@ -109,6 +110,15 @@ export function diagnosticHoverMessage(diagnostic: DiagnosticMessageLike): strin
     ? `${display}\n原始诊断：${diagnostic.message}` : display;
 }
 
+const BUILTIN_GROUP_LABELS: Record<string, string> = {
+  "10157-R-2-8": "GJB 10157 限制的数据类型或声明",
+  "10157-R-10-2": "赋值两端位宽不一致",
+  "10157-A-7-1": "可能保留原值的信号与其他组合逻辑混写",
+  "VLG-SY-004": "组合逻辑可能有分支缺少赋值",
+  "VHD-SY-003": "组合逻辑可能有分支缺少赋值",
+  "9765-4.2-f": "组合逻辑可能有分支缺少赋值",
+};
+
 export function diagnosticGroupMessage(diagnostics: readonly DiagnosticMessageLike[]): string {
   const first = diagnostics[0];
   if (!first) return "";
@@ -117,6 +127,8 @@ export function diagnosticGroupMessage(diagnostics: readonly DiagnosticMessageLi
     if (first.source === "verilator" && first.ruleId === "VERILATOR-GENERAL") return "Verilator 语法与语义诊断";
     if (first.source === "verilator" && first.ruleId === "VERILATOR-PINNOTFOUND") return "端口／参数未找到";
     if (first.source === "verilator" && first.ruleId === "VERILATOR-UNUSEDSIGNAL") return "信号使用情况";
+    const label = first.source === "verilator" ? VERILATOR_RULE_LABELS[first.ruleId.replace(/^VERILATOR-/, "")] : first.source === "builtin" ? BUILTIN_GROUP_LABELS[first.ruleId] : undefined;
+    if (label) return label;
   }
   return diagnosticDisplayMessage(first);
 }
@@ -128,11 +140,19 @@ function verilatorWidthMessage(message: string): string | undefined {
   if (unusedBits) return `部分信号位未使用：${unusedBits[1]}`;
   const operator = /^Operator\s+(\w+)\s+expects\s+(.+?)\s+on the\s+(.+?),\s+but\s+(.+?)\s+generates\s+(.+)$/i.exec(message);
   if (operator) {
-    const role = operandRole(operator[3]);
-    return `${operator[1]}${role ? ` 的${role}` : " "}要求 ${widthText(operator[2])}，但${widthSource(operator[4])}实际为 ${widthText(operator[5])}`;
+    const expected = widthText(operator[2]), actual = widthText(operator[5]);
+    const source = widthSource(operator[4]);
+    if (operator[3].toLowerCase() === "assign rhs") {
+      const targetBits = /^(\d+) 位$/.exec(expected);
+      const sourceBits = /^(\d+) 位$/.exec(actual);
+      if (!targetBits || !sourceBits) return `赋值目标要求 ${expected}，右侧${source}为 ${actual}。`;
+      const effect = assignmentWidthEffect(Number(targetBits[1]), Number(sourceBits[1]));
+      return `赋值目标为 ${expected}，右侧${source}为 ${actual}${effect}。`;
+    }
+    return `${operandRole(operator[3])}要求 ${expected}，${source}为 ${actual}。`;
   }
   const port = /^(Input|Output)\s+port connection\s+'([^']+)'\s+expects\s+(.+?)\s+on the\s+.+?,\s+but\s+(.+?)\s+generates\s+(.+)$/i.exec(message);
-  if (port) return `端口 '${port[2]}' 要求 ${widthText(port[3])}，但${widthSource(port[4])}实际为 ${widthText(port[5])}`;
+  if (port) return `端口“${port[2]}”要求 ${widthText(port[3])}，${widthSource(port[4])}为 ${widthText(port[5])}。`;
   const range = /^Selection index out of range:\s*(.+?)\s+outside\s+(.+?)\.?$/i.exec(message);
   if (range) return `选择索引 ${range[1]} 超出声明范围 ${range[2]}`;
   const index = /^Bit extraction of\s+(.+?)\s+requires\s+(\d+)\s+bit index,\s+not\s+(\d+)\s+bits?/i.exec(message);
@@ -144,15 +164,15 @@ function verilatorWidthMessage(message: string): string | undefined {
 
 function widthSource(expression: string): string {
   const variable = /\bVARREF\s+'([^']+)'$/.exec(expression);
-  if (variable) return ` '${variable[1]}' `;
+  if (variable) return `信号“${variable[1]}”`;
   const constant = /\bCONST\s+(.+)$/.exec(expression);
-  if (constant) return `常量 ${constant[1]} `;
+  if (constant) return `常量“${constant[1].replace(/^'(.+)'$/, "$1")}”`;
   if (/\bREPLICATE$/.test(expression)) return "拼接／复制表达式";
   return "表达式";
 }
 
 function operandRole(role: string): string {
-  return ({ "assign rhs": "赋值右侧", "assign lhs": "赋值左侧", rhs: "右操作数", lhs: "左操作数", "pin connection": "端口连接", index: "索引" } as Record<string, string>)[role.toLowerCase()] ?? "";
+  return ({ "assign lhs": "赋值左侧", rhs: "右操作数", lhs: "左操作数", "conditional true": "条件表达式的真分支", "conditional false": "条件表达式的假分支", "pin connection": "端口连接", index: "索引" } as Record<string, string>)[role.toLowerCase()] ?? "此处";
 }
 
 function widthText(value: string): string {

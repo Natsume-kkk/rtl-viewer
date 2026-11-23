@@ -69,6 +69,7 @@ pub struct VhdlLibraryMapping {
 #[serde(rename_all = "camelCase")]
 pub struct SyntaxStub {
     pub name: String,
+    pub library: Option<String>,
     pub source: String,
 }
 
@@ -98,6 +99,7 @@ pub struct BackendSummary {
 pub struct SyntaxCheckResult {
     pub request_id: u64,
     pub diagnostics: Vec<SyntaxDiagnostic>,
+    pub omitted_diagnostics: usize,
     pub checked_files: usize,
     pub backends: Vec<BackendSummary>,
     pub cancelled: bool,
@@ -387,10 +389,16 @@ fn execute_check_inner(
         let stub_directory = ghdl_work.join("stubs");
         fs::create_dir_all(&stub_directory).map_err(|error| format!("创建 GHDL 工作目录失败：{error}"))?;
         let mut stub_files = Vec::new();
-        for stub in request.vhdl_stubs.iter().filter(|stub| valid_identifier(&stub.name)) {
-            let path = stub_directory.join(format!("{}.vhd", stub.name));
+        for stub in &request.vhdl_stubs {
+            let library = stub.library.as_deref().unwrap_or("work").to_ascii_lowercase();
+            if !valid_identifier(&library) || !valid_identifier(&stub.name) {
+                return Err("VHDL 黑盒名称或逻辑库名称无效".into());
+            }
+            let directory = stub_directory.join(&library);
+            fs::create_dir_all(&directory).map_err(|error| format!("创建 GHDL 黑盒目录失败：{error}"))?;
+            let path = directory.join(format!("{}.vhd", stub.name));
             fs::write(&path, &stub.source).map_err(|error| format!("写入 VHDL 黑盒 stub 失败：{error}"))?;
-            stub_files.push(SourceFile { display: crate::normalize(&path), path, kind: SourceKind::Vhdl, library: "work".into() });
+            stub_files.push(SourceFile { display: crate::normalize(&path), path, kind: SourceKind::Vhdl, library });
         }
         let (ordered, mut read_errors) = order_vhdl(stub_files.into_iter().chain(vhdls).collect());
         diagnostics.append(&mut read_errors);
@@ -413,10 +421,10 @@ fn execute_check_inner(
                 format!("--work={}", file.library),
                 format!("--workdir={}", crate::normalize(&library_work)),
             ];
+            args.extend(request.options.ghdl_args.iter().filter(|argument| !argument.contains(['\r', '\n'])).cloned());
             for directory in &library_paths {
                 args.push(format!("-P{}", crate::normalize(directory)));
             }
-            args.extend(request.options.ghdl_args.iter().filter(|argument| !argument.contains(['\r', '\n'])).cloned());
             args.push(crate::normalize(&file.path));
             match run_external(&ghdl, tools, &args, &root, request.request_id, GHDL_TIMEOUT, jobs) {
                 Ok(outcome) => {
@@ -460,20 +468,19 @@ fn execute_check_inner(
             diagnostic.file = original.clone();
         }
     }
-    finalize_diagnostics(&mut diagnostics);
-    Ok(SyntaxCheckResult { request_id: request.request_id, diagnostics, checked_files, backends, cancelled })
+    let omitted_diagnostics = finalize_diagnostics(&mut diagnostics);
+    Ok(SyntaxCheckResult { request_id: request.request_id, diagnostics, omitted_diagnostics, checked_files, backends, cancelled })
 }
 
-fn finalize_diagnostics(diagnostics: &mut Vec<SyntaxDiagnostic>) {
+fn finalize_diagnostics(diagnostics: &mut Vec<SyntaxDiagnostic>) -> usize {
     diagnostics.sort_by(|a, b| {
         let rank = |diagnostic: &SyntaxDiagnostic| match diagnostic.severity.as_str() { "error" => 0, "warning" => 1, _ => 2 };
         (rank(a), &a.file, a.line, a.column, &a.rule_id, &a.message).cmp(&(rank(b), &b.file, b.line, b.column, &b.rule_id, &b.message))
     });
     diagnostics.dedup();
-    if diagnostics.len() > MAX_DIAGNOSTICS {
-        diagnostics.truncate(MAX_DIAGNOSTICS - 1);
-        diagnostics.push(system_diagnostic("", &format!("诊断数量超过 {MAX_DIAGNOSTICS}，其余结果已省略")));
-    }
+    let omitted = diagnostics.len().saturating_sub(MAX_DIAGNOSTICS);
+    diagnostics.truncate(MAX_DIAGNOSTICS);
+    omitted
 }
 
 fn run_verilator(
@@ -961,7 +968,7 @@ mod tests {
         fs::write(&child, "module child(input wire [7:0] d,output wire q); assign q=d; endmodule\n").unwrap();
         let result = execute_check(SyntaxCheckRequest {
             request_id: 101, root: crate::normalize(&root), files: vec![crate::normalize(&vhdl), crate::normalize(&child)],
-            top: Some("top".into()), stubs: vec![SyntaxStub { name: "top".into(), source: "module top(input d,output q); endmodule\n".into() }],
+            top: Some("top".into()), stubs: vec![SyntaxStub { name: "top".into(), library: None, source: "module top(input d,output q); endmodule\n".into() }],
             ..Default::default()
         }, &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tools/windows-x64"), &root.join("work"), &Arc::new(SyntaxJobState::default()), &|_| {});
         let _ = fs::remove_dir_all(&root);
@@ -1060,11 +1067,21 @@ mod tests {
             });
         }
         push_diagnostic(&mut diagnostics, system_diagnostic("D:/project/error.sv", "critical"));
-        finalize_diagnostics(&mut diagnostics);
+        assert_eq!(finalize_diagnostics(&mut diagnostics), MAX_DIAGNOSTICS * 3 + 2);
         assert_eq!(diagnostics.len(), MAX_DIAGNOSTICS);
         assert_eq!(diagnostics[0].severity, "error");
         assert_eq!(diagnostics[0].file, "D:/project/error.sv");
-        assert!(diagnostics.last().unwrap().message.contains("其余结果已省略"));
+        assert!(diagnostics[1..].iter().all(|item| item.severity == "info"));
+    }
+
+    #[test]
+    fn truncating_warnings_preserves_their_severity() {
+        let mut diagnostics: Vec<_> = (0..MAX_DIAGNOSTICS + 2).map(|index| SyntaxDiagnostic {
+            file: "top.v".into(), line: (index + 1) as u32, column: 1, severity: "warning".into(),
+            rule_id: "UNUSED".into(), source: "verilator".into(), message: "unused".into(),
+        }).collect();
+        assert_eq!(finalize_diagnostics(&mut diagnostics), 2);
+        assert!(diagnostics.iter().all(|item| item.severity == "warning"));
     }
 
     #[test]
@@ -1133,11 +1150,16 @@ mod tests {
         let consumer = root.join("a_consumer.vhd");
         fs::write(&vendor, "package types is constant WIDTH: integer := 8; end package;\n").unwrap();
         fs::write(&context, "context vendor_ctx is library vendor; use vendor.types.all; end context;\n").unwrap();
-        fs::write(&consumer, "library vendor; context vendor.vendor_ctx; entity consumer is generic (N: integer := WIDTH); end;\n").unwrap();
+        fs::write(&consumer, "library vendor, unisim; context vendor.vendor_ctx; use unisim.vcomponents.all; entity consumer is generic (N: integer := WIDTH); end; architecture rtl of consumer is begin a: entity work.BUFG port map(own => '0'); b: entity unisim.BUFG port map(I => '0'); end;\n").unwrap();
         let vhdl_libraries = [&vendor, &context].into_iter()
             .map(|file| VhdlLibraryMapping { library: "vendor".into(), file: crate::normalize(file) }).collect();
         let options = SyntaxCheckOptions { vhdl_libraries, ..Default::default() };
-        let result = execute_check(SyntaxCheckRequest { request_id: 94, root: crate::normalize(&root), files: vec![crate::normalize(&consumer), crate::normalize(&vendor), crate::normalize(&context)], options, ..Default::default() }, &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tools/windows-x64"), &root.join("work"), &Arc::new(SyntaxJobState::default()), &|_| {}).unwrap();
+        let vhdl_stubs = vec![
+            SyntaxStub { name: "BUFG".into(), library: None, source: "entity BUFG is port(own: in bit); end;".into() },
+            SyntaxStub { name: "BUFG".into(), library: Some("unisim".into()), source: "entity BUFG is port(I: in bit); end;".into() },
+            SyntaxStub { name: "VComponents".into(), library: Some("unisim".into()), source: "package VComponents is end;".into() },
+        ];
+        let result = execute_check(SyntaxCheckRequest { vhdl_stubs, request_id: 94, root: crate::normalize(&root), files: vec![crate::normalize(&consumer), crate::normalize(&vendor), crate::normalize(&context)], options, ..Default::default() }, &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tools/windows-x64"), &root.join("work"), &Arc::new(SyntaxJobState::default()), &|_| {}).unwrap();
         assert_eq!(result.checked_files, 3, "{result:?}");
         assert!(!result.diagnostics.iter().any(|diagnostic| diagnostic.severity == "error"), "{result:?}");
         let _ = fs::remove_dir_all(root);
@@ -1192,8 +1214,8 @@ mod tests {
         fs::create_dir_all(&work).unwrap();
         let files = vec![crate::normalize(&root.join("top.v")), crate::normalize(&root.join("register.vhd"))];
         let stubs = vec![
-            SyntaxStub { name: "sample_clock".into(), source: fs::read_to_string(root.join("ip/sample_clock.v")).unwrap() },
-            SyntaxStub { name: "sample_register".into(), source: "module sample_register (input wire clk, input wire reset_n, input wire data_in, output wire data_out); endmodule\n".into() },
+            SyntaxStub { name: "sample_clock".into(), library: None, source: fs::read_to_string(root.join("ip/sample_clock.v")).unwrap() },
+            SyntaxStub { name: "sample_register".into(), library: None, source: "module sample_register (input wire clk, input wire reset_n, input wire data_in, output wire data_out); endmodule\n".into() },
         ];
         let result = execute_check(SyntaxCheckRequest { request_id: 93, root: crate::normalize(&root), files, top: Some("sample_top".into()), stubs, ..Default::default() }, &tools, &work, &Arc::new(SyntaxJobState::default()), &|_| {}).unwrap();
         assert_eq!(result.checked_files, 2, "{result:?}");

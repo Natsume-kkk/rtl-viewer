@@ -1,4 +1,4 @@
-import type { InstanceInfo, ModuleInfo, PortInfo } from "./types";
+import type { DesignUnitRange, InstanceInfo, ModuleInfo, PortInfo } from "./types";
 import { parseOverrides, parseParameters } from "./parameters";
 
 export const KEYWORDS = new Set([
@@ -118,6 +118,10 @@ function computeLineStarts(s: string): number[] {
   return starts;
 }
 
+function scalarPort(segment: string): boolean {
+  return /^\s*(?:(?:wire|reg|logic|bit|tri|var|signed|unsigned)\s+)*[A-Za-z_]\w*\s*$/.test(segment);
+}
+
 function parsePortList(portListSrc: string, lineStarts?: number[], baseOffset = 0): PortInfo[] {
   const ports: PortInfo[] = [];
   const entries: { text: string; start: number }[] = [];
@@ -139,6 +143,7 @@ function parsePortList(portListSrc: string, lineStarts?: number[], baseOffset = 
   // 显式方向项的方向与宽度；显式方向项重新开始（`input a, output b` 的 b 不继承宽度）。
   let lastDir: string | undefined;
   let lastWidth: string | undefined;
+  let scalar = false;
   for (const { text: entry, start } of entries) {
     const dirMatch = /\b(input|output|inout)\b/.exec(entry);
     const widthMatch = /\[[^\]]*\]/.exec(entry);
@@ -148,13 +153,14 @@ function parsePortList(portListSrc: string, lineStarts?: number[], baseOffset = 
     let direction = dirMatch?.[1];
     let width = widthMatch?.[0];
     if (direction !== undefined) {
+      scalar = scalarPort(entry.slice(dirMatch!.index + dirMatch![0].length));
       lastDir = direction;
       lastWidth = width;
     } else {
       direction = lastDir;
       width = width ?? lastWidth;
     }
-    ports.push({ name, direction, width, line: lineStarts ? lineAt(lineStarts, baseOffset + start + entry.lastIndexOf(name)) : undefined });
+    ports.push({ name, direction, width, ...(scalar && !width && (dirMatch || scalarPort(entry)) ? { scalar: true as const } : {}), line: lineStarts ? lineAt(lineStarts, baseOffset + start + entry.lastIndexOf(name)) : undefined });
   }
   return ports;
 }
@@ -162,13 +168,16 @@ function parsePortList(portListSrc: string, lineStarts?: number[], baseOffset = 
 function completeNonAnsiPorts(ports: PortInfo[], body: string, bodyStart: number, lineStarts: number[]): void {
   for (const match of body.matchAll(/\b(input|output|inout)\b([^;]+);/g)) {
     const width = /\[[^\]]*\]/.exec(match[2])?.[0];
-    for (const segment of match[2].split(",")) {
+    const segments = match[2].split(",");
+    const scalar = scalarPort(segments[0]);
+    for (const segment of segments) {
       const name = (segment.match(/[A-Za-z_]\w*/g) ?? []).filter(name => !KEYWORDS.has(name)).at(-1);
       if (!name) continue;
       const port = ports.find(item => item.name === name);
       if (!port) continue;
       port.direction = match[1];
       if (width) port.width = width;
+      if (scalar && scalarPort(segment)) port.scalar = true;
       port.line = lineAt(lineStarts, bodyStart + match.index! + match[0].lastIndexOf(name));
     }
   }
@@ -277,7 +286,7 @@ function scanInstances(
 }
 
 /** 完整解析：module/interface 定义、端口、例化。withPorts=false 时跳过端口提取（第一级结构扫描用）；withConn=true 时额外提取例化端口连接（信号链分析用）。 */
-export function parseVerilog(src: string, file: string, withPorts = true, withConn = false): ModuleInfo[] {
+export function parseVerilog(src: string, file: string, withPorts = true, withConn = false, onUnit?: (unit: DesignUnitRange) => void): ModuleInfo[] {
   const stripped = stripComments(src);
   const expressions = withPorts || withConn ? stripComments(src, false) : "";
   const lineStarts = computeLineStarts(stripped);
@@ -313,6 +322,7 @@ export function parseVerilog(src: string, file: string, withPorts = true, withCo
     }
     const semi = stripped.indexOf(";", headerEnd);
     const bodyStart = semi > 0 && semi < bodyEnd ? semi + 1 : headerEnd;
+    onUnit?.({ name, start: m.index, bodyStart, end: bodyEnd });
     if (withPorts) completeNonAnsiPorts(ports, stripped.slice(bodyStart, bodyEnd), bodyStart, lineStarts);
 
     modules.push({

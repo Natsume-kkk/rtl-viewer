@@ -1,11 +1,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, expect, it } from "vitest";
-import { collect, parseArgs, syntaxOptions } from "../scripts/rtl-lint";
+import { afterEach, expect, it, vi } from "vitest";
+import { collect, main, parseArgs, syntaxOptions } from "../scripts/rtl-lint";
 import { decodeNodeSource } from "../src/app/node-source";
 
 const roots: string[] = [];
+afterEach(() => vi.restoreAllMocks());
 afterEach(() => roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true })));
 
 it("CLI 与桌面扫描规则一致排除 EDA 生成目录", () => {
@@ -27,6 +28,24 @@ it("Node 磁盘读取使用严格 UTF-8 和 GBK 兜底", () => {
 it("CLI 未显式传入路径时扫描 root 而不是当前目录", () => {
   expect(parseArgs(["--root", "D:/project", "--no-external"]).paths).toEqual(["D:/project"]);
   expect(parseArgs(["--root", "D:/project", "src/top.v"]).paths).toEqual(["src/top.v"]);
+});
+
+it("CLI 隔离文件读取失败，显式路径去重，按文件头排除网表后仍导出报告", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "rtl-cli-partial-"));
+  roots.push(root);
+  const good = path.join(root, "good.v"), bad = path.join(root, "bad.v"), netlist = path.join(root, "custom.v");
+  fs.writeFileSync(good, "module good; initial x=1; endmodule\n");
+  fs.writeFileSync(bad, Buffer.from([0xff, 0xfe, 0, 0]));
+  fs.writeFileSync(netlist, "// Command : write_verilog\nmodule generated; endmodule\n");
+  const csv = path.join(root, "report.csv");
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(main(["--root", root, "--csv", csv, "--no-external", ...Array<string>(65).fill(good), bad, netlist])).toBe(2);
+  const report = fs.readFileSync(csv, "utf8");
+  expect(report).toContain("VLG-SY-003");
+  expect(report).toContain("UTF-32");
+  expect(report).toContain('"命令行范围","2","2","1"');
+  expect(report).not.toContain(netlist);
 });
 
 it("CLI 相对 include 和 library 按 root 解析", () => {

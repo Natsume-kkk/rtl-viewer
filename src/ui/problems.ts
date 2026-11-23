@@ -30,7 +30,8 @@ export interface ProblemDisplayFilter {
 type Diagnostic = SyntaxDiagnostic | RuleDiagnostic;
 type ProblemRows = (diagnostic: Diagnostic) => HTMLButtonElement;
 type ProblemGroupElement = HTMLDetailsElement & {
-  update(title: string, items: Diagnostic[], rows: ProblemRows, onJump?: () => void): void;
+  fileLabels?: ReadonlyMap<string, string>;
+  update(title: string, items: Diagnostic[], rows: ProblemRows, onJump?: () => void, labelChanged?: boolean): void;
   dispose(): void;
 };
 
@@ -55,7 +56,8 @@ export class ProblemPanel {
   private file = "all";
   private query = "";
   private filterTimer: number | undefined;
-  private fileOptionsSignature = "";
+  private fileOptionsSignature?: string;
+  private fileOptionsFor?: Diagnostic[];
   private readonly summary: HTMLElement;
   private readonly backends: HTMLElement;
   private readonly list: HTMLElement;
@@ -77,7 +79,6 @@ export class ProblemPanel {
     counts: Record<"error" | "warning" | "info", number>;
     environment: number;
     needsConfiguration: boolean;
-    labels: Map<string, string>;
   };
   private filteredCache?: { all: Diagnostic[]; key: string; diagnostics: Diagnostic[] };
   private renderedAll?: Diagnostic[];
@@ -210,6 +211,7 @@ export class ProblemPanel {
   }
 
   setBuiltins(diagnostics: RuleDiagnostic[], analyzed = true, running = false): void {
+    if (this.builtin === diagnostics && this.builtinAnalyzed === analyzed && this.builtinRunning === running) return;
     this.builtin = diagnostics;
     this.builtinAnalyzed = analyzed;
     this.builtinRunning = running;
@@ -240,7 +242,7 @@ export class ProblemPanel {
   }
 
   markStale(): void {
-    if (!this.result) return;
+    if (!this.result || this.stale) return;
     this.stale = true;
     this.renderSummary();
     if (this.empty) this.empty.textContent = this.emptyMessage(this.allDiagnostics().length);
@@ -289,7 +291,8 @@ export class ProblemPanel {
     this.stale = false;
     this.progress = undefined;
     this.error = "";
-    this.fileOptionsSignature = "";
+    this.fileOptionsSignature = undefined;
+    this.fileOptionsFor = undefined;
     for (const group of this.groups.values()) group.dispose();
     this.groups.clear();
     this.groupDiagnostics.clear();
@@ -314,6 +317,7 @@ export class ProblemPanel {
 
   private renderSummary(): void {
     this.callbacks.onIndicator?.(this.indicator);
+    if (this.root.hidden) return;
     this.summary.removeAttribute("title");
     this.cancelButton.hidden = !this.running;
     this.cancelButton.disabled = !this.running || this.cancelling;
@@ -358,14 +362,13 @@ export class ProblemPanel {
         : this.result ? `已检查 ${this.result.checkedFiles} 个文件` : "内置分析";
     const environmentText = data.environment ? ` · ${data.environment} 分析环境` : "";
     const stale = this.stale ? this.result?.cancelled ? " · 外部结果为上次快照" : " · 外部结果为上次快照，等待自动复查" : "";
-    this.summary.textContent = `${status} · ${data.counts.error} 错误 · ${data.counts.warning} 警告 · ${data.counts.info} 提示${environmentText} · 显示 ${filtered.length}/${all.length} 条${stale}`;
+    this.summary.textContent = `${status} · ${data.counts.error} 错误 · ${data.counts.warning} 警告 · ${data.counts.info} 提示${environmentText} · 显示 ${filtered.length}/${all.length} 条${this.result?.omittedDiagnostics ? ` · 另有 ${this.result.omittedDiagnostics} 条外部诊断已省略` : ""}${stale}`;
   }
 
   private renderResults(): void {
     window.clearTimeout(this.filterTimer);
     this.filterTimer = undefined;
-    this.callbacks.onIndicator?.(this.indicator);
-    if (this.root.hidden) return;
+    if (this.root.hidden) { this.callbacks.onIndicator?.(this.indicator); return; }
     this.renderFileOptions();
     this.renderSummary();
     this.backends.textContent = "";
@@ -404,7 +407,6 @@ export class ProblemPanel {
       this.list.append(this.empty);
       return;
     }
-    this.labels = data.labels;
     const nextGroups = new Map<string, Diagnostic[]>();
     const stubs: Diagnostic[] = [];
     for (const diagnostic of filtered) {
@@ -438,7 +440,8 @@ export class ProblemPanel {
       const severity = environment ? "environment" : first.severity;
       const type = environment ? "分析环境" : SEVERITY_LABELS[severity] ?? severity;
       const title = `${type} · ${this.labels.get(first.file) ?? "工程级"} · ${diagnosticGroupMessage(diagnostics)} · ${diagnostics.length} 条`;
-      const group = this.syncGroup(key, `problem-${severity}-group`, title, `${first.file}\n${first.ruleId}: ${diagnosticHoverMessage(first)}`, diagnostics, item => this.createRow(item), first.file ? () => this.callbacks.onOpen(first) : undefined);
+      const detail = `${diagnostics.length > 1 ? "首条诊断：" : ""}${diagnosticHoverMessage(first)}`;
+      const group = this.syncGroup(key, `problem-${severity}-group`, title, `${first.file}\n${first.ruleId}: ${detail}`, diagnostics, item => this.createRow(item), first.file ? () => this.callbacks.onOpen(first) : undefined);
       this.placeGroup(group, position++);
     }
     if (stubs.length) {
@@ -474,14 +477,17 @@ export class ProblemPanel {
     let group = this.groups.get(key);
     const previous = this.groupDiagnostics.get(key);
     this.groupDiagnostics.set(key, diagnostics);
-    if (group && previous && sameDiagnostics(previous, diagnostics)) return group;
+    const previousLabels = group?.fileLabels;
+    const labelChanged = previousLabels !== undefined && previousLabels !== this.labels && diagnostics.some(item => previousLabels.get(item.file) !== this.labels.get(item.file));
     if (!group) {
       group = diagnosticGroup(className, title, diagnostics, rows, onJump);
       group.dataset.groupKey = key;
       this.groups.set(key, group);
     }
+    group.fileLabels = this.labels;
+    if (previous && !labelChanged && sameDiagnostics(previous, diagnostics)) return group;
     group.title = tooltip;
-    group.update(title, diagnostics, rows, onJump);
+    group.update(title, diagnostics, rows, onJump, labelChanged);
     return group;
   }
 
@@ -518,7 +524,10 @@ export class ProblemPanel {
   }
 
   private renderFileOptions(): void {
-    const files = [...new Set(this.allDiagnostics().map(item => item.file).filter(Boolean))].sort();
+    const diagnostics = this.allDiagnostics();
+    if (diagnostics === this.fileOptionsFor) return;
+    this.fileOptionsFor = diagnostics;
+    const files = [...new Set(diagnostics.map(item => item.file).filter(Boolean))].sort();
     const signature = files.join("\0");
     if (signature === this.fileOptionsSignature) return;
     this.fileOptionsSignature = signature;
@@ -527,11 +536,11 @@ export class ProblemPanel {
     all.value = "all";
     all.textContent = "全部文件";
     this.fileFilter.append(all);
-    const labels = fileLabels(files);
+    this.labels = fileLabels(files);
     for (const file of files) {
       const option = document.createElement("option");
       option.value = file;
-      option.textContent = `${isStubPath(file) ? "黑盒 " : ""}${labels.get(file) ?? fileName(file)}`;
+      option.textContent = `${isStubPath(file) ? "黑盒 " : ""}${this.labels.get(file) ?? fileName(file)}`;
       this.fileFilter.append(option);
     }
     if (this.file !== "all" && !files.includes(this.file)) this.file = "all";
@@ -544,7 +553,8 @@ export class ProblemPanel {
     if (this.filteredCache?.all === all && this.filteredCache.key === key) return this.filteredCache.diagnostics;
     const diagnostics = all.filter(diagnostic => {
       if (!this.severities.has(diagnostic.severity)) return false;
-      if (!this.sources.has(sourceGroup(diagnostic))) return false;
+      if (!this.sources.has(sourceGroup(diagnostic)) && !(diagnostic.source === "builtin" && diagnostic.relatedRuleIds?.some(id =>
+        this.sources.has(id.startsWith("10157-") ? "gjb10157" : id.startsWith("9765-") ? "gjb9765" : "general")))) return false;
       if (this.file !== "all" && diagnostic.file !== this.file) return false;
       if (this.query && !`${diagnostic.ruleId}\n${diagnosticDisplayMessage(diagnostic)}\n${diagnostic.message}\n${diagnostic.file}`.toLowerCase().includes(this.query)) return false;
       return true;
@@ -568,7 +578,6 @@ export class ProblemPanel {
       counts: severityCounts(diagnostics),
       environment: diagnostics.filter(isEnvironmentDiagnostic).length,
       needsConfiguration: diagnostics.some(needsConfiguration),
-      labels: fileLabels(diagnostics.map(item => item.file)),
     };
     return this.allCache;
   }
@@ -632,19 +641,34 @@ function fileName(file: string): string {
 }
 
 function fileLabels(files: string[]): Map<string, string> {
-  const paths = [...new Set(files.filter(Boolean).map(file => file.replace(/\\/g, "/")))];
-  const labels = new Map(paths.map(file => [file, fileName(file)]));
-  for (const file of paths) {
+  const labels = new Map<string, string>();
+  const groups = new Map<string, string[]>();
+  for (const file of files) {
     const base = fileName(file);
-    const directory = file.split("/").slice(0, -1);
-    const others = paths.filter(other => other.toLowerCase() !== file.toLowerCase() && fileName(other).toLowerCase() === base.toLowerCase()).map(other => other.split("/").slice(0, -1));
-    for (let count = 1; others.length && count <= directory.length; count++) {
-      const suffix = directory.slice(-count).join("/");
-      if (others.every(other => other.slice(-count).join("/").toLowerCase() !== suffix.toLowerCase())) {
-        labels.set(file, `${base} (${suffix})`);
-        break;
+    labels.set(file, base);
+    const key = base.toLowerCase();
+    const group = groups.get(key);
+    if (group) group.push(file);
+    else groups.set(key, [file]);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const counts = new Map<string, number>();
+    const suffixes = group.map(file => {
+      const dirs = file.split(/[\\/]/).slice(0, -1);
+      const suffixes: string[] = [];
+      for (let i = dirs.length - 1; i >= 0; i--) {
+        const suffix = dirs.slice(i).join("/");
+        suffixes.push(suffix);
+        const key = suffix.toLowerCase();
+        counts.set(key, (counts.get(key) ?? 0) + 1);
       }
-    }
+      return suffixes;
+    });
+    group.forEach((file, index) => {
+      const suffix = suffixes[index].find(part => counts.get(part.toLowerCase()) === 1) ?? suffixes[index].at(-1);
+      if (suffix) labels.set(file, `${fileName(file)} (${suffix})`);
+    });
   }
   return labels;
 }
@@ -695,10 +719,10 @@ function diagnosticGroup(className: string, title: string, items: Diagnostic[], 
     syncLoadMore();
   };
 
-  const updateRows = (nextItems: Diagnostic[]) => {
+  const updateRows = (nextItems: Diagnostic[], labelChanged: boolean) => {
     const previousItems = diagnostics;
     const loadedRows = Math.min(offset, nextItems.length);
-    let loadedItemsUnchanged = loadedRows === offset;
+    let loadedItemsUnchanged = !labelChanged && loadedRows === offset;
     for (let index = 0; loadedItemsUnchanged && index < loadedRows; index++) loadedItemsUnchanged = previousItems[index] === nextItems[index];
     if (loadedItemsUnchanged) {
       diagnostics = nextItems;
@@ -716,7 +740,7 @@ function diagnosticGroup(className: string, title: string, items: Diagnostic[], 
     const desired: HTMLButtonElement[] = [];
     for (let index = 0; index < loadedRows; index++) {
       const item = nextItems[index];
-      const row = available.get(diagnosticFingerprint(item))?.shift() ?? rowFactory(item);
+      const row = (!labelChanged && available.get(diagnosticFingerprint(item))?.shift()) || rowFactory(item);
       desired.push(row);
     }
     const retained = new Set(desired);
@@ -731,7 +755,7 @@ function diagnosticGroup(className: string, title: string, items: Diagnostic[], 
     syncLoadMore();
   };
 
-  details.update = (nextTitle, nextItems, nextRows, onJump) => {
+  details.update = (nextTitle, nextItems, nextRows, onJump, labelChanged = false) => {
     titleElement.textContent = nextTitle;
     rowFactory = nextRows;
     if (onJump) {
@@ -752,7 +776,7 @@ function diagnosticGroup(className: string, title: string, items: Diagnostic[], 
       jump?.remove();
       jump = undefined;
     }
-    if (loaded) updateRows(nextItems);
+    if (loaded) updateRows(nextItems, labelChanged);
     else diagnostics = nextItems;
   };
   details.dispose = () => {

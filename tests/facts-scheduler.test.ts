@@ -178,7 +178,7 @@ it("后台队列中的刷新失败会恢复并分析剩余文件", async () => {
     result: () => undefined,
     progress: () => undefined,
     complete: () => finished?.(),
-  }, (file, content) => new Promise((resolve, reject) => {
+  }, file => new Promise((resolve, reject) => {
     calls.push({ file, resolve: value => resolve(value), reject });
   }));
   const initial = queue.start();
@@ -190,8 +190,7 @@ it("后台队列中的刷新失败会恢复并分析剩余文件", async () => {
   await refreshing;
   expect(calls).toHaveLength(3);
   calls[2].resolve({ fingerprint: "a2", facts: analyzeFileFacts("a.sv", "module a; endmodule"), diagnostics: [] });
-  await Promise.resolve();
-  expect(calls).toHaveLength(4);
+  await vi.waitFor(() => expect(calls).toHaveLength(4));
   calls[3].resolve({ fingerprint: "b", facts: analyzeFileFacts("b.sv", "module b; endmodule"), diagnostics: [] });
   const done = new Promise<void>(resolve => { finished = resolve; });
   calls[0].resolve({ fingerprint: "a", facts: analyzeFileFacts("a.sv", "module a; endmodule"), diagnostics: [] });

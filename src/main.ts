@@ -305,7 +305,25 @@ let lastSyntaxResult: SyntaxCheckResult | undefined;
 let lastSyntaxOptions: typeof emptySyntaxCheckOptions | undefined;
 let syntaxOptions = { ...emptySyntaxCheckOptions };
 let syntaxRefreshTimer: number | undefined;
+const SOURCE_MARKERS_KEY = "rtl-viewer.sourceProblemMarkers";
+let sourceMarkersVisible = true;
+try { sourceMarkersVisible = localStorage.getItem(SOURCE_MARKERS_KEY) !== "0"; }
+catch { /* 偏好不可读取时默认显示源码标记。 */ }
+setSourceMarkersVisible(sourceMarkersVisible);
+
+function setSourceMarkersVisible(visible: boolean): void {
+  const options = { renderValidationDecorations: visible ? "editable" : "off" } as const;
+  editor.updateOptions(options);
+  editor2.updateOptions(options);
+}
+
 const problemPanel = new ProblemPanel(document.getElementById("problem-root")!, {
+  sourceMarkersVisible,
+  onSourceMarkersChange: visible => {
+    setSourceMarkersVisible(visible);
+    try { localStorage.setItem(SOURCE_MARKERS_KEY, visible ? "1" : "0"); }
+    catch { /* 保存失败时仍应用本次显示设置。 */ }
+  },
   onConfigure: () => void configureSyntaxCheck(),
   onCancel: cancelRunningSyntaxCheck,
   onScopeChange: setAnalysisScope,

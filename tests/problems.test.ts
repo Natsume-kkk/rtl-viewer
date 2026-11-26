@@ -23,13 +23,29 @@ function builtin(ruleId: string, category: RuleDiagnostic["category"]): RuleDiag
   return { file: "D:/project/a.sv", line: 3, column: 1, severity: "info", ruleId, source: "builtin", category, message: `${ruleId} hint` };
 }
 
-function setup() {
+function setup(sourceMarkersVisible = true) {
   const root = document.createElement("section");
   document.body.append(root);
-  const callbacks = { onConfigure: vi.fn(), onCancel: vi.fn(), onScopeChange: vi.fn(), onExport: vi.fn(), onOpen: vi.fn(), onClose: vi.fn(), onIndicator: vi.fn() };
+  const callbacks = { sourceMarkersVisible, onSourceMarkersChange: vi.fn(), onConfigure: vi.fn(), onCancel: vi.fn(), onScopeChange: vi.fn(), onExport: vi.fn(), onOpen: vi.fn(), onClose: vi.fn(), onIndicator: vi.fn() };
   const panel = new ProblemPanel(root, callbacks);
   return { root, panel, callbacks };
 }
+
+it("源码标记开关恢复保存状态，可切换且保留诊断列表", () => {
+  const { root, panel, callbacks } = setup(false);
+  panel.finish(result());
+  const toggle = [...root.querySelectorAll<HTMLButtonElement>(".problem-bar button")].find(button => button.textContent === "源码标记")!;
+  const groups = [...root.querySelectorAll(".problem-group")];
+  expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  expect(groups).toHaveLength(2);
+  toggle.click();
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  toggle.click();
+  expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  expect(callbacks.onSourceMarkersChange.mock.calls).toEqual([[true], [false]]);
+  expect([...root.querySelectorAll(".problem-group")]).toEqual(groups);
+  expect(panel.indicator).toMatchObject({ errors: 1, warnings: 1 });
+});
 
 it("关联 GJB 和通用规则分别可筛选，外部截断只在摘要提示", () => {
   const { root, panel } = setup();

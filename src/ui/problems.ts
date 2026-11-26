@@ -4,6 +4,8 @@ import { diagnosticDisplayMessage, diagnosticGroupMessage, diagnosticHoverMessag
 import { setIcon, type IconName } from "./icons";
 
 interface ProblemPanelCallbacks {
+  sourceMarkersVisible: boolean;
+  onSourceMarkersChange(visible: boolean): void;
   onConfigure(): void;
   onCancel(): void;
   onScopeChange(scope: "top" | "project"): void;
@@ -120,6 +122,15 @@ export class ProblemPanel {
       this.renderResults();
     }, "filter");
     this.focusButton.className = "btn btn-ghost";
+    let sourceMarkersVisible = callbacks.sourceMarkersVisible;
+    const sourceMarkers = button("源码标记", () => {
+      sourceMarkersVisible = !sourceMarkersVisible;
+      sourceMarkers.setAttribute("aria-pressed", String(sourceMarkersVisible));
+      callbacks.onSourceMarkersChange(sourceMarkersVisible);
+    }, "check");
+    sourceMarkers.className = "btn btn-ghost";
+    sourceMarkers.title = "显示编辑器中的诊断波浪线与提示";
+    sourceMarkers.setAttribute("aria-pressed", String(sourceMarkersVisible));
     this.configureButton = button("修复环境", callbacks.onConfigure, "settings");
     this.configureButton.className = "btn btn-ghost";
     this.configureButton.hidden = true;
@@ -135,7 +146,7 @@ export class ProblemPanel {
     close.title = "收起问题";
     close.setAttribute("aria-label", "收起问题");
     setIcon(close, "close");
-    bar.append(this.cancelButton, this.scopeFilter, this.focusButton, filterToggle, this.configureButton, ...this.exportButtons, close);
+    bar.append(this.cancelButton, this.scopeFilter, this.focusButton, filterToggle, sourceMarkers, this.configureButton, ...this.exportButtons, close);
 
     filters.append(filterGroup("程度", SEVERITIES, SEVERITY_LABELS, this.severities, () => this.renderResults()));
     const sourceFilters = document.createElement("details");

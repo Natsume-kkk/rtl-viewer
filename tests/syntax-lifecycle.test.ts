@@ -20,7 +20,7 @@ function setup() {
   const ast = ts.createSourceFile("main.ts", source, ts.ScriptTarget.Latest, true);
   const names = new Set(["runProjectSyntaxCheck", "cancelProjectSyntaxCheck", "cancelRunningSyntaxCheck", "exportSyntaxReport", "reportFileName"]);
   const code = ast.statements.filter(node => ts.isFunctionDeclaration(node) && names.has(node.name?.text ?? "")).map(node => node.getText(ast)).join("\n");
-  const panel = new ProblemPanel(document.createElement("section"), { onConfigure() {}, onCancel() {}, onScopeChange() {}, onExport() {}, onOpen() {}, onClose() {} });
+  const panel = new ProblemPanel(document.createElement("section"), { sourceMarkersVisible: true, onSourceMarkersChange() {}, onConfigure() {}, onCancel() {}, onScopeChange() {}, onExport() {}, onOpen() {}, onClose() {} });
   const old: SyntaxCheckResult = { requestId: 1, checkedFiles: 1, cancelled: false, backends: [{ name: "verilator", version: "old", files: 1, status: "completed" }], diagnostics: [] };
   panel.finish(old);
   const context = vm.createContext({

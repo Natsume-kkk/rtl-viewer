@@ -472,11 +472,9 @@ body.resizing {
 }
 
 .tree-inst {
+  display: none;
   flex: none;
-  margin-left: 4px;
   color: var(--fg-faint);
-  opacity: 0;
-  pointer-events: none;
   border: 0;
   background: transparent;
   border-radius: 4px;
@@ -492,8 +490,7 @@ body.resizing {
 
 .tree-row:hover .tree-inst,
 .tree-row:focus-within .tree-inst {
-  opacity: 1;
-  pointer-events: auto;
+  display: inline-flex;
 }
 
 .tree-inst:hover {

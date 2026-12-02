@@ -59,7 +59,7 @@ export function localLogic(comp: ComputationProject, project: SignalProject, ctx
   };
   const childPorts=(name:string,up:boolean)=>{
     const found:{key:string;node:Omit<LogicNode,"id">;role?:LogicGraph["edges"][number]["role"];unknown?:boolean}[]=[];
-    for(const inst of data?.mod.instances??[]){const child=project.module(inst.module);
+    for(const inst of data?.mod.instances??[]){const child=project.moduleForContext(project.child(ctx, inst));
       for(const[i,c]of(inst.connections??[]).entries()){
         const port=c.port?child?.ports.find(p=>norm(p.name)===norm(c.port!)):child?.ports[i];
         const direction=port?.direction??"";

@@ -4,7 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { runNodeSyntaxCheck } from "../src/app/node-syntax";
-import { emptySyntaxCheckOptions } from "../src/ipc";
+import { emptySyntaxCheckOptions, type SyntaxDiagnostic } from "../src/ipc";
+import { syntaxScope } from "../src/app/syntax-scope";
+import { selectDesign, selectedText } from "../src/app/selected-design";
+import { scanStructure } from "../src/parser";
+import { filePathKey } from "../src/file-path";
 import { diagnosticDisplayMessage } from "../src/app/diagnostic-display";
 import { syntaxDependencyFiles } from "../src/app/syntax-order";
 import { verilogStub } from "../src/app/syntax-stubs";
@@ -474,4 +478,49 @@ it("Node CLI 在独立 architecture 之前分析对应 entity", () => {
   const result = runNodeSyntaxCheck({ requestId: 7, root, files: [architecture, entity], stubs: [], options: emptySyntaxCheckOptions });
   expect(result.checkedFiles).toBe(2);
   expect(result.diagnostics.filter(item => item.severity === "error")).toEqual([]);
+});
+
+it("真实 GHDL 从备选文件获取 package，只分析用户选中的重复 entity", () => {
+  const request = syntaxFixture({
+    "top.vhd": "entity top is end; use work.defs.all; architecture rtl of top is constant n:integer:=w; begin u:entity work.core; end;",
+    "a.vhd": "entity core is end; architecture rtl of core is begin rejected_only <= 0; end;\npackage defs is constant w:integer:=8; end;",
+    "b.vhd": "entity core is end; architecture rtl of core is begin end;",
+  });
+  const [top,a,b] = request.files;
+  const originals = new Map(request.files.map(file => [file,fs.readFileSync(file,"utf8")]));
+  for (const chosen of [b,a]) {
+    const scope = syntaxScope(new Map([...originals].map(([file, source]) => [file,scanStructure(source,file)])), [], new Map([["core",chosen]]), "top");
+    const selection = selectDesign(scope.index, scope.variants, false, file => originals.get(file));
+    const content = (file: string) => selectedText(originals.get(file)!,selection.ranges.get(filePathKey(file)));
+    const candidates = request.files.filter(file => !selection.excluded.has(filePathKey(file))).map(actual => ({actual,library:"work"}));
+    const files = syntaxDependencyFiles(candidates,new Set(request.files.filter(file => scope.files.has(filePathKey(file)))), ({actual})=>content(actual));
+    expect(files).toContain(top);
+    const snapshots = files.filter(file=>selection.ranges.has(filePathKey(file))).map(file=>({file,content:content(file),encoding:"utf8"}));
+    const result = runNodeSyntaxCheck({...request,files,snapshots});
+    const errors = result.diagnostics.filter(d=>d.severity==="error");
+    if (chosen===b) { expect(errors).toEqual([]); expect(result.checkedFiles).toBe(3); }
+    else expect(errors).toContainEqual(expect.objectContaining({file:expect.stringMatching(/a\.vhd$/),message:expect.stringContaining("rejected_only")}));
+    expect(fs.readFileSync(a,"utf8")).toBe(originals.get(a));
+  }
+});
+
+it("真实 Verilator 对 bit_vector 两种方向及大小写不同的例化名称使用同一接口宽度", () => {
+  const request=syntaxFixture({
+    "core.vhd":"entity Core is port(i:in bit_vector(0 to 7); o:out bit_vector(7 downto 0)); end; architecture rtl of Core is begin o<=i; end;",
+    "top.sv":"module top(input [7:0] d,output [7:0] q,r); Core a(.i(d),.o(q)); CORE b(.i(d),.o(r)); endmodule",
+  });
+  const stubs=buildStubs(request.files);
+  expect(stubs.stubs.map(s=>s.name).sort()).toEqual(["CORE","Core"]);
+  const result=runNodeSyntaxCheck({...request, ...stubs, top:"top"});
+  expect(result.backends.map(b=>b.status)).toEqual(["completed","completed"]);
+  expect(result.diagnostics.filter(d=>d.severity==="error" || d.ruleId.includes("WIDTH") || d.ruleId.includes("MODDUP"))).toEqual([]);
+});
+
+it("CLI 对同名 XCI 显示待选择边界，指定单个 XCI 后读取该目录的接口", () => {
+  const request=syntaxFixture({"a/core.xci":"<component/>","a/core.v":"module core(input a); endmodule","b/core.xci":"<component/>","b/core.v":"module core(input b); endmodule"});
+  const ips=request.files.filter(file=>file.endsWith(".xci"));
+  const limits:SyntaxDiagnostic[]=[];
+  expect(buildStubs(ips,undefined,[],limits)).toEqual({stubs:[],vhdlStubs:[]});
+  expect(limits).toMatchObject([{ruleId:"ANALYSIS-BOUNDARY"}]);
+  expect(buildStubs([ips[1]]).stubs[0].source).toContain("input wire b");
 });

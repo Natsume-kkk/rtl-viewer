@@ -526,8 +526,8 @@ fn run_verilator(
     if let Some(top) = top {
         content.push_str(&format!("--top-module \"{top}\"\n"));
     }
-    for stub in stubs.iter().filter(|stub| valid_identifier(&stub.name)) {
-        let path = response_dir.join("stubs").join(format!("{}.sv", stub.name));
+    for (index, stub) in stubs.iter().filter(|stub| valid_identifier(&stub.name)).enumerate() {
+        let path = response_dir.join("stubs").join(index.to_string()).join(format!("{}.sv", stub.name));
         fs::create_dir_all(path.parent().unwrap()).map_err(|error| format!("创建 IP stub 目录失败：{error}"))?;
         fs::write(&path, &stub.source).map_err(|error| format!("写入 IP 黑盒 stub 失败：{error}"))?;
         content.push_str(&format!("\"{}\"\n", crate::normalize(&path)));
@@ -976,6 +976,26 @@ mod tests {
         assert_eq!(result.checked_files, 2, "{result:?}");
         assert!(result.backends.iter().all(|backend| backend.status == "completed"), "{result:?}");
         assert!(result.diagnostics.iter().any(|item| item.rule_id == "VERILATOR-WIDTHTRUNC" && item.file.ends_with("/child.sv")), "{result:?}");
+    }
+
+    #[test]
+    #[ignore = "requires the local Verilator runtime"]
+    fn real_verilog_stubs_with_distinct_case_keep_their_interfaces() {
+        let nonce = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_nanos();
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../.tmp/syntax-stub-case-{}-{nonce}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let top = root.join("top.sv");
+        fs::write(&top, "module top(input [7:0] d); CORE a(.wide(d)); core b(.bit_in(d[0])); endmodule\n").unwrap();
+        let stubs = [("CORE", "input [7:0] wide"), ("core", "input bit_in")].into_iter().map(|(name, ports)| SyntaxStub {
+            name: name.into(), library: None, source: format!("module {name}({ports}); endmodule\n"),
+        }).collect();
+        let result = execute_check(SyntaxCheckRequest {
+            request_id: 105, root: crate::normalize(&root), files: vec![crate::normalize(&top)], top: Some("top".into()), stubs, ..Default::default()
+        }, &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tools/windows-x64"), &root.join("work"), &Arc::new(SyntaxJobState::default()), &|_| {});
+        let _ = fs::remove_dir_all(&root);
+        let result = result.unwrap();
+        assert_eq!(result.checked_files, 1, "{result:?}");
+        assert!(result.diagnostics.iter().all(|d| d.severity != "error" && d.rule_id != "VERILATOR-MODDUP"), "{result:?}");
     }
 
     fn fixture(name: &str, content: &str) -> SourceFile {

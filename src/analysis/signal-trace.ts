@@ -1,4 +1,5 @@
 import type { ModuleInfo } from "../parser";
+import type { BindingSettings } from "../model";
 import { SignalProject, traceSignal, type SignalContext, type TraceNode } from "./signal-flow";
 import { ComputationProject } from "./project";
 import { loadPortSites, localLogic, type LogicGraph } from "./local";
@@ -8,6 +9,7 @@ export interface SignalTraceInput {
   sources: [string, string][];
   structures: [string, ModuleInfo[]][];
   context: SignalContext;
+  bindings?: BindingSettings;
   signal: string;
   scope: number;
   mode: "port" | "logic";
@@ -22,7 +24,7 @@ export interface SignalTraceResult {
 
 export async function analyzeSignalTrace(input: SignalTraceInput, cancelled: () => boolean = () => false): Promise<SignalTraceResult> {
   const sources = new Map(input.sources);
-  const project = new SignalProject(sources, new Map(input.structures));
+  const project = new SignalProject(sources, new Map(input.structures), undefined, input.bindings);
   const localProject = input.mode === "logic" ? project.forSource(input.context.module, input.source) : project;
   const graph = input.mode === "logic" && input.scope < 0
     ? localLogic(new ComputationProject(sources, localProject), localProject, input.context, input.signal)

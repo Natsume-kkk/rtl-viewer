@@ -102,6 +102,7 @@ function parseVhdlPorts(portListSrc: string, lineStarts?: number[], baseOffset =
           name,
           direction: m[2]?.toLowerCase() ?? "in",
           width: widthMatch ? type : undefined,
+          typeDeclaration: type,
           ...(/^(?:bit|boolean|std_logic|std_ulogic)$/i.test(type) ? { scalar: true as const } : {}),
           ...(defaultValue !== undefined ? { hasDefault: true } : {}),
           line: lineStarts ? lineAt(lineStarts, baseOffset + entryStart + namesStart + nameStart + leading) : undefined,
@@ -160,7 +161,7 @@ function findEnd(stripped: string, from: number, limit: number, name: string, ex
     if (depth === 0) return em.index + em[0].length;
     depth--;
   }
-  return limit;
+  return -1;
 }
 
 function vhdlDesignUnits(stripped: string): DesignUnitRange[] {
@@ -169,8 +170,9 @@ function vhdlDesignUnits(stripped: string): DesignUnitRange[] {
   return matches.map((match, index) => {
     const entity = match[1] ?? match[3], architecture = match[2];
     const bodyStart = match.index + match[0].length;
-    const end = findEnd(stripped, bodyStart, matches[index + 1]?.index ?? stripped.length, architecture ? "architecture" : entity, architecture);
-    return { name: entity, architecture, start: match.index, bodyStart, end };
+    const limit = matches[index + 1]?.index ?? stripped.length;
+    const end = findEnd(stripped, bodyStart, limit, architecture ? "architecture" : entity, architecture);
+    return { name: entity, architecture, start: match.index, bodyStart, end: end < 0 ? limit : end, ...(end < 0 && { incomplete: true }) };
   });
 }
 
@@ -183,7 +185,7 @@ export function parseVhdl(src: string, file: string, withPorts = true, withConn 
 
   const units = vhdlDesignUnits(stripped);
   if (onUnit) units.forEach(onUnit);
-  for (const { name, architecture, start, bodyStart, end } of units) {
+  for (const { name, architecture, start, bodyStart, end, incomplete } of units) {
     if (architecture) continue;
     const body = stripped.slice(bodyStart, end);
 
@@ -211,12 +213,13 @@ export function parseVhdl(src: string, file: string, withPorts = true, withConn 
       ...(parameters ? { parameters } : {}),
       instances: [],
       vhdl: { entity: true, architectures: [] },
+      units: [{ start, end, line: lineAt(lineStarts, start), incomplete }],
     });
   }
 
   const instRe =
-    /([A-Za-z_]\w*)\s*:\s*(?:entity\s+(?:(\w+)\s*\.\s*)?(\w+)(?:\s*\(\s*\w+\s*\))?(?=\s*;|\s+(?:generic\s+map|port\s+map))|component\s+(\w+)(?=\s*;|\s+(?:generic\s+map|port\s+map))|(\w+)\s+(?:generic\s+map|port\s+map))/gi;
-  for (const { name: entity, architecture, start, bodyStart, end } of units) {
+    /([A-Za-z_]\w*)\s*:\s*(?:entity\s+(?:(\w+)\s*\.\s*)?(\w+)(?:\s*\(\s*(\w+)\s*\))?(?=\s*;|\s+(?:generic\s+map|port\s+map))|component\s+(\w+)(?=\s*;|\s+(?:generic\s+map|port\s+map))|(\w+)\s+(?:generic\s+map|port\s+map))/gi;
+  for (const { name: entity, architecture, start, bodyStart, end, incomplete } of units) {
     if (!architecture) continue;
     const body = stripped.slice(bodyStart, end);
     // architecture 与 entity 分文件时本文件找不到 entity：保留例化，归属 architecture
@@ -234,15 +237,18 @@ export function parseVhdl(src: string, file: string, withPorts = true, withConn 
       byName.set(entity.toLowerCase(), owner);
     }
     owner.vhdl!.architectures.push(architecture);
+    const unit = { start, end, line: lineAt(lineStarts, start), architecture, incomplete, instanceStart: owner.instances.length, instanceCount: 0 };
+    (owner.units ??= []).push(unit);
     let im: RegExpExecArray | null;
     instRe.lastIndex = 0;
     while ((im = instRe.exec(body))) {
-      const module = im[3] ?? im[4] ?? im[5];
+      const module = im[3] ?? im[5] ?? im[6];
       if (!module) continue;
       const info: InstanceInfo = {
         module,
         inst: im[1],
         ...(im[3] ? { library: (im[2] ?? "work").toLowerCase() } : {}),
+        ...(im[4] && { architecture: im[4].toLowerCase() }),
         line: lineAt(lineStarts, bodyStart + im.index),
       };
       if (withConn) {
@@ -276,6 +282,7 @@ export function parseVhdl(src: string, file: string, withPorts = true, withConn 
         }
       }
       owner.instances.push(info);
+      unit.instanceCount++;
     }
   }
   return [...byName.values()];

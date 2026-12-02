@@ -6,7 +6,6 @@ import { monaco } from "../editor/monaco";
 import { pathFromUri } from "../editor/file-path";
 import { SignalProject, type SignalContext } from "../analysis/signal-flow";
 import { SignalFlowPanel } from "../ui/signal-flow";
-import { ComputationProject } from "../analysis/project";
 import { signalMode } from "../analysis/local";
 import { sourceEntry } from "../analysis/source-cache";
 import { lookupSourceObject } from "../analysis/objects";
@@ -33,8 +32,8 @@ export interface SignalControllerContext {
 export function createSignalController(root: HTMLElement, ctx: SignalControllerContext) {
   let flowRequest = 0;
   let flowReady = false;
-  let flowProject: { project: SignalProject; computation: ComputationProject; sources: Map<string,string>; structures: Map<string, ModuleInfo[]>; top: string | undefined; files: Set<string> } | undefined;
-  interface FlowSelection { project: SignalProject; computation: ComputationProject; sources: Map<string,string>; structures: Map<string, ModuleInfo[]>; signal: string; identity: string; contexts: SignalContext[]; targets: {name:string;scope:number;label:string}[]; note: string; file: string; line: number; column: number; scope: number }
+  let flowProject: { project: SignalProject; sources: Map<string,string>; structures: Map<string, ModuleInfo[]>; top: string | undefined; files: Set<string> } | undefined;
+  interface FlowSelection { project: SignalProject; sources: Map<string,string>; structures: Map<string, ModuleInfo[]>; signal: string; identity: string; contexts: SignalContext[]; targets: {name:string;scope:number;label:string}[]; note: string; file: string; line: number; column: number; scope: number }
   let flowSelection: FlowSelection | undefined;
   let flowContextPath: string | undefined;
   let traceTask: { cancel(): void } | undefined;
@@ -106,14 +105,18 @@ export function createSignalController(root: HTMLElement, ctx: SignalControllerC
           structures.set(file, scanStructure(source, file));
         }
       }
-      const project = new SignalProject(files, structures);
-      flowProject = { project, computation: new ComputationProject(files,project), sources:files, structures, top: buildHierarchy(ctx.index(), structures, ctx.topName()).tops[0]?.moduleName, files: new Set(files.keys()) };
+      const project = new SignalProject(files, structures, undefined, ctx.index().settings());
+      flowProject = { project, sources:files, structures, top: buildHierarchy(project.index, structures, ctx.topName()).tops[0]?.moduleName, files: new Set(files.keys()) };
     }
     const { project } = flowProject;
     const owner = project.owner(file, line, column);
     if (previous && owner !== previousModule) { flowPanel.hint("原模块或信号已变化，请重新右键追踪。"); return; }
     if (!owner) { flowPanel.hint("当前位置不在可识别的 HDL 模块内。"); return; }
-    const mod = project.module(owner);
+    const ownerPart = flowProject.structures.get(file)?.find(part => part.vhdl ? part.name.toLowerCase() === owner.toLowerCase() : part.name === owner);
+    const offset = sourceEntry(file, flowProject.sources.get(file) ?? "").lineOffset(line) + column - 1;
+    const architecture = ownerPart?.units?.find(unit => unit.start <= offset && offset < unit.end)?.architecture;
+    const bindingKey = ownerPart && project.index.keyOf(ownerPart);
+    const mod = project.module(owner, bindingKey, architecture);
     if (!mod) { flowPanel.hint("在源码信号上右键，选择“追踪此信号”。"); return; }
     if(!previous){
       const entry=sourceEntry(file,flowProject.sources.get(file)??"");
@@ -131,13 +134,19 @@ export function createSignalController(root: HTMLElement, ctx: SignalControllerC
     const preferredPath = previous ? flowContextPath : ctx.instancePath();
     const sameSignal = model?.getLanguageId() === "vhdl" ? word.toLowerCase() === flowSelection?.signal.toLowerCase() : word === flowSelection?.signal;
     const top = flowProject.top ?? owner;
-    const found = project.contexts(top, owner);
-    const moduleContexts = found.items.length ? found.items : [project.root(owner)!].filter(Boolean);
+    const found = project.contexts(top, owner, file, architecture);
+    const binding = bindingKey && project.index.binding(bindingKey);
+    if (!found.items.length && binding && binding.options.length > 1 && binding.selected &&
+        (binding.selected.file !== file && binding.selected.definition.file !== file || architecture && binding.selected.architecture?.toLowerCase() !== architecture.toLowerCase())) {
+      flowPanel.hint("当前源码属于另一候选实现。请先在层级树中选用此定义，再追踪该实现的信号。");
+      return;
+    }
+    const moduleContexts = found.items.length ? found.items : [{module: owner, path: owner, bindingKey, architecture}];
     const choices=moduleContexts.flatMap(context=>project.signalCandidates(context,word,{file,line,column}).map(target=>({context,target})));
     const contexts = choices.map(choice=>choice.context), targets=choices.map(choice=>choice.target);
     if (!contexts.length) { flowPanel.hint("未找到当前模块定义，保留原链路。"); return; }
     const note = found.truncated ? "实例路径列表已截断。" : found.items.length ? "" : "未定位到当前顶层内的实例，仅分析本模块范围。";
-    const selection:FlowSelection = { project, computation:flowProject.computation, sources:flowProject.sources, structures:flowProject.structures, signal: word, identity, contexts, targets, note, file, line, column, scope };
+    const selection:FlowSelection = { project, sources:flowProject.sources, structures:flowProject.structures, signal: word, identity, contexts, targets, note, file, line, column, scope };
     const matching = contexts.findIndex((c,i) => c.path === preferredPath && (!previous || targets[i].name===previous.identity && (previous.scope<0 || targets[i].scope===previous.scope)));
     if(previous && previous.scope>=0 && (matching<0 || targets[matching].scope!==previous.scope)){
       flowPanel.hint("局部对象所在过程已变化，请重新右键追踪。");return;
@@ -165,7 +174,8 @@ export function createSignalController(root: HTMLElement, ctx: SignalControllerC
       selection=active;
       const mode=signalMode(selection.project,context,target.name,selection.scope);
       const task = runSignalTraceInWorker({
-        sources: [...selection.sources], structures: [...selection.structures], context, signal: target.name, scope: selection.scope, mode, source: selection,
+        sources: [...selection.sources], structures: [...selection.structures], bindings: selection.project.index.settings(), context, signal: target.name, scope: selection.scope, mode,
+        source: { file: selection.file, line: selection.line, column: selection.column },
       }, () => request !== flowRequest);
       traceTask = task;
       const { graph, up, down } = await task.promise;

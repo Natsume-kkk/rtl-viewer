@@ -7,7 +7,7 @@ import { sourceEntry } from "./source-cache";
 import { cloneConstants, expandStaticGenerate, setConstant, specializeText, type ConstantValues, type SourceView } from "../parser/static-generate";
 import { parseParameters } from "../parser/parameters";
 import { mappingAccess } from "../parser/port-mapping";
-import { bindModuleParts } from "../model/index";
+import { ModuleIndex, type BindingSettings } from "../model/index";
 
 interface Assignment {
   /** 连续赋值 RHS 在原文件中的精确偏移。 */
@@ -51,7 +51,7 @@ export interface SignalModule extends ModuleInfo {
   multiDriver: Set<string>;
   problem?: string;
 }
-export interface SignalContext { module: string; path: string; parent?: SignalContext; instance?: InstanceInfo }
+export interface SignalContext { module: string; path: string; bindingKey?: string; architecture?: string; parent?: SignalContext; instance?: InstanceInfo }
 export interface SignalCandidate {name:string;scope:number;label:string}
 export interface TraceNode {
   module?: { name: string; parameters?: string };
@@ -129,8 +129,13 @@ export class SignalProject {
   private detail = new Map<string, ModuleInfo[]>();
   private modules = new Map<string, SignalModule | undefined>();
   private specialized = new Map<string, SignalModule>();
-  constructor(private files: Map<string, string>, structures?: Map<string, ModuleInfo[]>, private binding?: {name:string;file:string;start:number}) {
+  readonly index: ModuleIndex;
+  constructor(private files: Map<string, string>, structures?: Map<string, ModuleInfo[]>, private binding?: {name:string;file:string;start:number}, settings?: BindingSettings) {
     this.structures = structures ?? new Map([...files].map(([file, source]) => [file, scanStructure(source, file)]));
+    this.index = new ModuleIndex(new Map(settings?.libraries));
+    for (const modules of this.structures.values()) this.index.addStructure(modules);
+    for (const ip of settings?.ips ?? []) this.index.addIp(ip.name, ip.file);
+    if (settings) this.index.restorePreferences(new Map(settings.preferences));
   }
 
   /** 显式源码入口仅绑定当前模块实现；子模块仍按工程绑定规则处理。 */
@@ -142,7 +147,7 @@ export class SignalProject {
     const offset = entry.lineOffset(source.line) + (source.column ?? 1) - 1;
     const matches = scopes.filter(s => same(s.name, name, source.file));
     const selected = matches.length === 1 ? matches[0] : matches.find(s => s.index <= offset && (scopes[scopes.indexOf(s) + 1]?.index ?? clean.length) > offset);
-    return selected ? new SignalProject(this.files, this.structures, { name, file: source.file, start: selected.index }) : this;
+    return selected ? new SignalProject(this.files, this.structures, { name, file: source.file, start: selected.index }, this.index.settings()) : this;
   }
 
   owner(file: string, line: number, column?: number): string | undefined {
@@ -156,25 +161,27 @@ export class SignalProject {
     return [...clean.matchAll(re)].at(-1)?.slice(1).find(Boolean);
   }
 
-  module(name: string): SignalModule | undefined {
-    const key = name.toLowerCase();
+  module(name: string, identity = this.index.identity(name), architecture?: string): SignalModule | undefined {
+    const key = identity + "|" + (architecture ?? "");
     if (this.modules.has(key)) return this.modules.get(key);
+    const group = this.index.binding(identity, architecture);
+    const binding = this.binding && group.parts.some(part => part.file === this.binding!.file && same(part.name, this.binding!.name, part.file)) ? this.binding : undefined;
+    const chosen = binding ? group.options.find(option => option.file === binding.file && option.unit?.start === binding.start) ?? group.selected : group.selected;
+    if (chosen?.implementation.isIp) return undefined;
+    const definitions = chosen ? [...new Set([chosen.definition, chosen.implementation])] : group.parts;
     const parts: ModuleInfo[] = [];
     const sources: { file: string; source: string }[] = [];
-    for (const [file, structures] of this.structures) {
-      if (!structures.some(m => same(m.name, name, file))) continue;
+    for (const {file, name: declared, line} of definitions) {
       const source = this.files.get(file);
       if (source === undefined) continue;
       if (!this.detail.has(file)) this.detail.set(file, parseFileDetail(source, file));
-      parts.push(...this.detail.get(file)!.filter(m => same(m.name, name, file)));
-      sources.push({ file, source });
+      const part = this.detail.get(file)!.find(m => same(m.name, declared, file) && m.line === line);
+      if (part) parts.push(part);
+      if (!sources.some(item => item.file === file)) sources.push({ file, source });
     }
     if (!parts.length) { this.modules.set(key, undefined); return undefined; }
-    const binding = this.binding && same(this.binding.name,name,this.binding.file) ? this.binding : undefined;
-    const resolved = bindModuleParts(parts);
-    const selected = binding && parts.find(part => part.file === binding.file &&
-      part.line === sourceEntry(binding.file, this.files.get(binding.file)!).lineAt(binding.start));
-    const definition = parts.find(part => part.vhdl?.entity) || selected || resolved.definition || parts[0];
+    const definition = parts.find(part => part.vhdl?.entity) ?? parts[0];
+    name = definition.name;
     const result: SignalModule = {
       ...definition,
       instances: parts.flatMap(p => p.instances.map(inst => ({ ...inst, file: p.file }))),
@@ -195,10 +202,11 @@ export class SignalProject {
         const scope = scopes[idx];
         if (!same(scope.name, name, file)) continue;
         if (binding && scope.index !== binding.start) continue;
+        if (chosen && (chosen.file !== file || chosen.unit && scope.index !== chosen.unit.start)) continue;
         if (vhdl) architectureCount++;
         else moduleCount++;
         const start = scope.index;
-        let end = scopes[idx + 1]?.index ?? clean.length;
+        let end = chosen?.unit?.end ?? scopes[idx + 1]?.index ?? clean.length;
         if (!vhdl) { const close = clean.indexOf("endmodule", start); if (close >= 0) end = Math.min(end, close); }
         result.regions.push({file,start,end});
         const body = fileEntry.text(false).slice(start, end);
@@ -279,7 +287,8 @@ export class SignalProject {
     }
     if (architectureCount > 1) result.problem = "存在多个 architecture，尚未确定绑定";
     if (moduleCount > 1) result.problem = "存在多个同名 module，尚未确定绑定";
-    if (!binding && resolved.problem) { result.problem = resolved.problem; result.instances = []; }
+    if (!binding && group.problem) { result.problem = group.problem; result.instances = []; }
+    if (chosen) result.instances = result.instances.filter(inst => inst.file === chosen.file && (inst.start === undefined || !chosen.unit || inst.start >= chosen.unit.start && inst.start < chosen.unit.end));
     if (binding) result.instances = result.instances.filter(inst=>result.regions.some(r=>{if(r.file!==inst.file)return false;const e=sourceEntry(r.file,this.files.get(r.file)!);return inst.line>=e.lineAt(r.start)&&inst.line<=e.lineAt(r.end);}));
     this.modules.set(key, result);
     return result;
@@ -287,8 +296,8 @@ export class SignalProject {
 
   /** 实例参数与静态 generate 只在显式分析时展开；不同实例不共享可变结果。 */
   moduleForContext(ctx: SignalContext): SignalModule | undefined {
-    const base=this.module(ctx.module);if(!base)return;
-    const cacheKey=`${ctx.path}:${ctx.module}:${JSON.stringify(ctx.instance?.parameterOverrides ?? [])}`;
+    const base=this.module(ctx.module, ctx.bindingKey, ctx.architecture);if(!base)return;
+    const cacheKey=`${ctx.path}:${ctx.bindingKey ?? ctx.module}:${ctx.architecture ?? ""}:${JSON.stringify(ctx.instance?.parameterOverrides ?? [])}`;
     const cached=this.specialized.get(cacheKey);if(cached)return cached;
     const vhdl=detectLang(base.file)==="vhdl",norm=(s:string)=>vhdl?s.toLowerCase():s;
     const values:ConstantValues=new Map();
@@ -297,7 +306,7 @@ export class SignalProject {
     for(const [i,p] of (base.parameters??[]).entries()) {
       const override=overrides.find((o,j)=>o.name?norm(o.name)===norm(p.name):j===i);
       const expression=override?.expression??p.defaultValue;
-      const parentVhdl=ctx.parent?detectLang(this.module(ctx.parent.module)?.file??base.file)==="vhdl":vhdl;
+      const parentVhdl=ctx.parent?detectLang(this.module(ctx.parent.module, ctx.parent.bindingKey, ctx.parent.architecture)?.file??base.file)==="vhdl":vhdl;
       setConstant(values,norm(p.name),expression,override?parentValues:values,override?parentVhdl:vhdl,p.typeDeclaration);
     }
     for(const r of base.regions) {
@@ -446,24 +455,42 @@ export class SignalProject {
     const unique=[...new Map(candidates.map(c=>[`${c.scope}:${c.name}`,c])).values()];
     return unique.length?unique:[{name,scope:-1,label:name}];
   }
-  child(parent: SignalContext, instance: InstanceInfo): SignalContext {
-    return { module: instance.module, path: `${parent.path}/${instance.inst}`, parent, instance };
+  child(parent: SignalContext, instance: InstanceInfo & { file?: string }): SignalContext {
+    const ownerFile = instance.file ?? this.module(parent.module, parent.bindingKey, parent.architecture)?.file ?? "";
+    return { module: instance.module, path: `${parent.path}/${instance.inst}`, parent, instance, bindingKey: this.index.instanceKey(ownerFile, instance), architecture: instance.architecture };
   }
-  contexts(top: string, module: string): { items: SignalContext[]; truncated: boolean } {
-    // 先通过轻量结构反向筛出候选模块，详细解析不触及与目标无关的子树。
-    const reachable=new Set([module.toLowerCase()]);let changed=true;
-    while(changed){changed=false;for(const parts of this.structures.values())for(const part of parts)if(!reachable.has(part.name.toLowerCase())&&part.instances.some(i=>reachable.has(i.module.toLowerCase()))){reachable.add(part.name.toLowerCase());changed=true;}}
-    if(!reachable.has(top.toLowerCase()))return{items:[],truncated:false};
-    const root = { module: top, path: top };
+  contexts(top: string, module: string, file?: string, architecture?: string): { items: SignalContext[]; truncated: boolean } {
+    const owner = file && this.structures.get(file)?.find(part => same(part.name, module, file));
+    const target = owner ? this.index.keyOf(owner) : this.index.identity(module);
+    const reachable = new Set([target]);
+    const parents = new Map<string, Set<string>>();
+    for (const parts of this.structures.values()) for (const part of parts) for (const instance of part.instances) {
+      const child = this.index.instanceKey(part.file, instance);
+      const list = parents.get(child) ?? new Set();
+      list.add(this.index.keyOf(part));
+      parents.set(child, list);
+    }
+    for (const child of reachable) for (const parent of parents.get(child) ?? []) reachable.add(parent);
+    const root = { module: top, path: top, bindingKey: this.index.identity(top) };
+    if (!reachable.has(root.bindingKey)) return { items: [], truncated: false };
     const queue: { context: SignalContext; ancestors: string[] }[] = [{ context: root, ancestors: [] }];
     const items: SignalContext[] = [];
     let visits = 0;
     while (queue.length && visits++ < 2000 && items.length < 100) {
       const { context, ancestors } = queue.shift()!;
-      if (context.module.toLowerCase() === module.toLowerCase()) { items.push(context); continue; }
-      if (ancestors.includes(context.module.toLowerCase()) || ancestors.length >= 32) continue;
+      const identity = context.bindingKey ?? this.index.identity(context.module);
+      if (identity === target) {
+        const {selected} = this.index.binding(identity, context.architecture);
+        if ((!file || !selected || selected.file === file || selected.definition.file === file) && (!architecture || selected?.architecture?.toLowerCase() === architecture.toLowerCase())) items.push(context);
+        continue;
+      }
+      const variant = identity + "|" + (context.architecture ?? "");
+      if (ancestors.includes(variant) || ancestors.length >= 32) continue;
       // 显式选择分析上下文时按访问路径特化，互斥分支和迭代身份与追踪一致。
-      for(const inst of this.moduleForContext(context)?.instances??[])if(reachable.has(inst.module.toLowerCase())) queue.push({context:this.child(context,inst),ancestors:[...ancestors,context.module.toLowerCase()]});
+      for (const inst of this.moduleForContext(context)?.instances ?? []) {
+        const child = this.child(context, inst);
+        if (reachable.has(child.bindingKey!)) queue.push({ context: child, ancestors: [...ancestors, variant] });
+      }
     }
     return { items, truncated: queue.length > 0 };
   }

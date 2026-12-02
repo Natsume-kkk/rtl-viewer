@@ -2,9 +2,10 @@ import { GJB10157_RULES, GJB9765_RULES, type GjbRuleDefinition } from "./gjb-cat
 import { deduplicateDiagnostics } from "./diagnostics";
 import { parameterSites, type FileFacts } from "./facts";
 import type { RuleDiagnostic } from "./general-rules";
+import { ModuleIndex } from "../model";
 import { portWidth, expressionWidth, signalWidths } from "./width";
 
-export function runProjectRules(files: FileFacts[]): RuleDiagnostic[] {
+export function runProjectRules(files: FileFacts[], libraries?: ReadonlyMap<string, string>, activeIndex?: ModuleIndex): RuleDiagnostic[] {
   const diagnostics: RuleDiagnostic[] = [];
   const parameters = new Map<string, { file: string; scope: string }>();
   for (const facts of files.filter(item => item.language === "verilog")) {
@@ -17,7 +18,14 @@ export function runProjectRules(files: FileFacts[]): RuleDiagnostic[] {
   }
 
   const definitions = new Map<string, { file: string; ports: FileFacts["ports"]; conflict: boolean }>();
-  const bindingKey = (facts: FileFacts, name: string) => `${facts.language}:${facts.language === "vhdl" ? name.toLowerCase() : name}`;
+  const index = activeIndex ?? new ModuleIndex(libraries);
+  if (!activeIndex) for (const facts of files) for (const definition of facts.definitions) {
+    if (definition.kind === "architecture") continue;
+    index.addModule({name: definition.name, file: facts.file, line: definition.line, isIp: false,
+      vhdl: facts.language === "vhdl" ? {entity: true, architectures: []} : undefined});
+  }
+  const bindingKey = (facts: FileFacts, name: string) => index.keyOf({name, file: facts.file,
+    vhdl: facts.language === "vhdl" ? {entity: true, architectures: []} : undefined});
   for (const facts of files) {
     for (const port of facts.ports) {
       if (!port.scope) continue;
@@ -39,9 +47,8 @@ export function runProjectRules(files: FileFacts[]): RuleDiagnostic[] {
   for (const facts of files) {
     const widths = new Map<string, Map<string, number>>();
     for (const instance of facts.instances) {
-      const key = bindingKey(facts, instance.module);
-      const definition = definitions.get(key) ?? (facts.language === "verilog" && !seenDefinitions.has(key)
-        ? definitions.get(`vhdl:${instance.module.toLowerCase()}`) : undefined);
+      const key = index.instanceKey(facts.file, instance);
+      const definition = definitions.get(key);
       if (!definition || definition.conflict) continue;
       const childPorts = definition.ports;
       if (!childPorts.length) continue;
@@ -56,7 +63,7 @@ export function runProjectRules(files: FileFacts[]): RuleDiagnostic[] {
       childPorts.forEach((port, index) => {
         const connection = named
           ? (facts.language === "vhdl" && !instance.connections[index]?.port ? instance.connections[index] : undefined)
-            ?? instance.connections.find(item => item.port && bindingKey(facts, item.port) === bindingKey(facts, port.name))
+            ?? instance.connections.find(item => facts.language === "vhdl" ? item.port?.toLowerCase() === port.name.toLowerCase() : item.port === port.name)
           : instance.connections[index];
         const direction = port.direction?.toLowerCase();
         if (facts.language === "vhdl") {

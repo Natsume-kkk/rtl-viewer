@@ -325,7 +325,9 @@ export function parseVerilog(src: string, file: string, withPorts = true, withCo
     onUnit?.({ name, start: m.index, bodyStart, end: bodyEnd });
     if (withPorts) completeNonAnsiPorts(ports, stripped.slice(bodyStart, bodyEnd), bodyStart, lineStarts);
 
+    const label = endMatch && /^\s*:\s*[A-Za-z_]\w*/.exec(stripped.slice(endRe.lastIndex));
     modules.push({
+      units: [{ start: m.index, end: endMatch ? endRe.lastIndex + (label?.[0].length ?? 0) : bodyEnd, line: lineAt(lineStarts, m.index), ...(!endMatch && { incomplete: true }) }],
       name,
       file,
       line: lineAt(lineStarts, m.index),

@@ -1,8 +1,10 @@
 import type { InstanceInfo, ModuleInfo, ParameterInfo, PortInfo } from "../parser";
 import { evaluateConstant } from "../parser/static-generate";
 import { isVendorPrimitive } from "../model/vendor-primitives";
+import type { ModuleIndex } from "../model";
+import { sameFilePath } from "../file-path";
 import { stripVhdlComments } from "../parser/vhdl";
-import type { SyntaxStub } from "../ipc";
+import type { SyntaxStub, SyntaxDiagnostic } from "../ipc";
 import catalogue from "./unisim-7series.json";
 
 const interfaces: Record<string, typeof catalogue.LUT6_2> = catalogue;
@@ -90,7 +92,17 @@ export function vhdlSyntaxStubs(modules: ModuleInfo[], files: { file: string; li
   return stubs;
 }
 
-export function verilogEntityStubs(modules: Iterable<ModuleInfo>, occupied: ReadonlySet<string>) {
+function unknownVhdlPorts(ports: PortInfo[], parameters: ParameterInfo[]): PortInfo[] {
+  const generics = new Set(parameters.map(parameter => parameter.name.toLowerCase()));
+  return ports.filter(port => {
+    const type = port.typeDeclaration ?? port.width;
+    if (!type || port.scalar || /^(?:bit|boolean|std_(?:u)?logic)$/i.test(type)) return false;
+    const width = verilogWidth(type, true);
+    return !width || (width.match(/[A-Za-z_]\w*/g) ?? []).some(name => !generics.has(name.toLowerCase()));
+  });
+}
+
+export function verilogEntityStubs(modules: Iterable<ModuleInfo>, occupied: ReadonlySet<string>, limitations?: SyntaxDiagnostic[], referenced?: ReadonlySet<string>, index?: ModuleIndex) {
   const entities = new Map<string, ModuleInfo[]>();
   for (const module of modules) {
     if (!module.vhdl?.entity) continue;
@@ -99,15 +111,34 @@ export function verilogEntityStubs(modules: Iterable<ModuleInfo>, occupied: Read
     definitions.push(module);
     entities.set(key, definitions);
   }
-  return [...entities.values()].flatMap(([module, duplicate]) =>
-    duplicate || occupied.has(module.name) ? [] : [{
-      name: module.name,
-      source: verilogStub(module.name, module.ports, module.parameters ?? [], true),
-    }],
-  );
+  const names = new Set([...entities.values()].map(parts => parts[0].name));
+  for (const name of referenced ?? []) names.add(name);
+  const warned = new Set<string>();
+  const stubs: SyntaxStub[] = [];
+  for (const name of names) {
+    const parts = entities.get(name.toLowerCase());
+    if (!parts || occupied.has(name)) continue;
+    const bound = index?.resolve(name, "verilog");
+    const module = bound ? parts.find(part => sameFilePath(part.file, bound.file)) : parts.length === 1 ? parts[0] : undefined;
+    if (!module) continue;
+    const unknown = unknownVhdlPorts(module.ports, module.parameters ?? []);
+    if (unknown.length) {
+      if ((!referenced || referenced.has(name)) && !warned.has(module.file + "|" + module.name)) {
+        warned.add(module.file + "|" + module.name);
+        for (const port of unknown) limitations?.push({
+          file: module.file, line: port.line ?? module.line, column: 1, severity: "warning", ruleId: "ANALYSIS-BOUNDARY", source: "system",
+          message: `混合语言分析受限：无法转换 ${module.name}.${port.name} 的类型 ${port.typeDeclaration ?? port.width}，已跳过此 entity 的 Verilog 黑盒。`,
+        });
+      }
+      continue;
+    }
+    stubs.push({ name, source: verilogStub(name, module.ports, module.parameters ?? [], true) });
+  }
+  return stubs;
 }
 
 export function verilogStub(name: string, ports: PortInfo[], parameters: ParameterInfo[], vhdl = false): string {
+  if (vhdl && unknownVhdlPorts(ports, parameters).length) return "";
   const parameterNames = new Map(parameters.map(parameter => [parameter.name.toLowerCase(), parameter.name]));
   const parametersText = parameters.filter(parameter => validName(parameter.name)).map(parameter => {
     const value = verilogDefault(parameter.defaultValue, parameters, vhdl);
@@ -116,7 +147,7 @@ export function verilogStub(name: string, ports: PortInfo[], parameters: Paramet
   const portsText = ports.filter(port => validName(port.name) && port.direction).map(port => {
     const kind = port.direction!.toLowerCase();
     const direction = kind === "in" || kind === "input" ? "input" : kind === "out" || kind === "output" || kind === "buffer" ? "output" : "inout";
-    const width = verilogWidth(port.width);
+    const width = verilogWidth(port.typeDeclaration ?? port.width, vhdl);
     const mappedWidth = vhdl ? width.replace(/[A-Za-z_]\w*/g, name => parameterNames.get(name.toLowerCase()) ?? name) : width;
     return `${direction} wire ${mappedWidth}${port.name}`;
   });
@@ -169,12 +200,12 @@ function validVhdlName(name: string): boolean {
   return /^[A-Za-z][A-Za-z0-9_]*$/.test(name);
 }
 
-function verilogWidth(type: string | undefined): string {
+function verilogWidth(type: string | undefined, preserveDirection = false): string {
   if (!type) return "";
   const trimmed = type.trim();
   if (/^\[[^\]]+\]$/.test(trimmed)) return `${trimmed} `;
-  const vector = /std_(?:u)?logic_vector\s*\(\s*(.+?)\s+(downto|to)\s+(.+?)\s*\)/i.exec(type);
-  if (vector) return vector[2].toLowerCase() === "downto" ? `[${vector[1]}:${vector[3]}] ` : `[${vector[3]}:${vector[1]}] `;
+  const vector = /^(?:std_(?:u)?logic_vector|bit_vector|signed|unsigned)\s*\(\s*([\w\s+*/()-]+?)\s+(downto|to)\s+([\w\s+*/()-]+?)\s*\)$/i.exec(trimmed);
+  if (vector) return preserveDirection || vector[2].toLowerCase() === "downto" ? `[${vector[1]}:${vector[3]}] ` : `[${vector[3]}:${vector[1]}] `;
   if (/^(?:integer|natural|positive)$/i.test(type.trim())) return "[31:0] ";
   return "";
 }

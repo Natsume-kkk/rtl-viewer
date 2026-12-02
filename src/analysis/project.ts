@@ -154,7 +154,7 @@ export class ComputationProject {
       if (match && name !== norm(signal)) found.push({ path, signal: name, label: `${name} ${match.process?.issues.length ? "所在过程（分析边界）" : "的运算／更新"}`, source: match.source });
     }
     for (const inst of a.mod.instances) {
-      const child = this.connections.child(ctx, inst), childMod = this.connections.module(inst.module);
+      const child = this.connections.child(ctx, inst), childMod = this.connections.moduleForContext(child);
       for (const [i, c] of (inst.connections ?? []).entries()) {
         const port = c.port ? childMod?.ports.find(p => p.name.toLowerCase() === c.port!.toLowerCase()) : childMod?.ports[i];
         if (norm(c.expr.trim()) === norm(signal) && /^(in|input|inout)$/.test(port?.direction ?? "")) {
@@ -196,7 +196,7 @@ export class ComputationProject {
       const inout = port?.direction === "inout";
       let childDriverCount = 0;
       for (const inst of a?.mod.instances ?? []) {
-        const child = this.connections.module(inst.module);
+        const child = this.connections.moduleForContext(this.connections.child(ctx, inst));
         for (const [i, c] of (inst.connections ?? []).entries()) {
           const cp = c.port ? child?.ports.find(p => p.name.toLowerCase() === c.port!.toLowerCase()) : child?.ports[i];
           if ((a?.lang === "vhdl" ? c.expr.toLowerCase() : c.expr).trim() === name && /^(output|out|buffer|inout)$/.test(cp?.direction ?? "")) childDriverCount++;
@@ -227,7 +227,7 @@ export class ComputationProject {
         }
       }
       for (const inst of a.mod.instances) {
-        const childMod = this.connections.module(inst.module);
+        const childMod = this.connections.moduleForContext(this.connections.child(ctx, inst));
         for (const [i, c] of (inst.connections ?? []).entries()) {
           if ((a.lang === "vhdl" ? c.expr.toLowerCase() : c.expr).trim() !== name) continue;
           const cp = c.port ? childMod?.ports.find(p => p.name.toLowerCase() === c.port!.toLowerCase()) : childMod?.ports[i];

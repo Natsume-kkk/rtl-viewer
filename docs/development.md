@@ -211,7 +211,9 @@ IP 只提供黑盒和端口信息，不展开生成目录；IP 生成目录内�
 
 冷扫描与目录增量检查共用 `src/app/project-files.ts` 的 IP 目录及明确网表筛选；文件名规则在读取前应用，导出命令头只检查前 16 KiB 的设计单元前缀，不按原语数量推断。新增 XCI 或已索引文件变成明确网表时退出索引，已打开的编辑缓冲区保留；增量检查按 mtime 记忆被排除的文件头，版本变化后重新判定，换工程时清空。回归见 `tests/project-scanner.test.ts`、`tests/watcher.test.ts`。
 
-VHDL 结构元数据显式保留 entity 和 architecture 身份。`src/model/index.ts` 的 `bindModuleParts` 由索引、层级和信号模型共同使用：唯一 entity 提供定义与端口，唯一 architecture 提供例化；重复定义或多个实现保留冲突边界。用户通过可点击冲突徽章或右键明确选择后，节点保留可点击的“多定义”标识以便改选；`selectModuleParts` 只使用指定实现，选择按工程保存到 `rtl-viewer.definitionPreferences.<工程路径>`，层级、导航、统计与外部检查文件范围同步，不按日期或路径猜选。`src/app/definition-choices.ts` 在打开候选菜单时读取当前缓冲区或扫描缓存，以例化命名端口／参数收窄候选；唯一完整匹配且其他候选均可排除时才推荐，位置连接、多个匹配或未知接口不推荐；候选菜单分别提供定义行预览和绑定操作，预览不改变选择，绑定始终由用户确认。层级的被例化集合只来自有效绑定，冲突实现不能影响其他模块的顶层判断；详细信号解析仍保持按需。回归见 `tests/hierarchy.test.ts`、`tests/ui-tree.test.ts`、`tests/definition-choices.test.ts`、`tests/module-metadata.test.ts`、`tests/signal-flow.test.ts`。
+结构扫描保留设计单元区间和每个 VHDL architecture 的例化范围。`ModuleIndex.binding` 统一返回候选、当前声明和实现。Verilog 用区分大小写的模块名，VHDL 用逻辑库和 entity 名，显式 architecture 优先。桌面偏好仍保存到 `rtl-viewer.definitionPreferences.<工程路径>`，新记录同时保存实现文件、architecture 和声明文件。旧路径能唯一识别候选时恢复，有矛盾的记录由用户重选。
+
+`src/app/selected-design.ts` 为检查生成保留行号的源码视图。内置规则、跨文件端口诊断、外部依赖补选、统计和导出共用选定范围。信号 Worker 在缓冲区快照上使用相同的库和绑定。编辑保存后的增量队列以最近一轮实际分析的范围为基准。候选推荐、跨库例化、同文件多实现、混合文件遮蔽、旧偏好和保存漏检的回归见 `tests/selected-design.test.ts`。
 
 Rust 扫描结果可携带 `issues`，目录读取失败和深度上限都显式报告。前端扫描合并逐文件读取／解析错误，通过完成回调交给界面显示部分载入摘要，不中断其他文件；旧请求的错误与结果同样受代际检查约束。
 

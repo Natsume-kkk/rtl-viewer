@@ -1,6 +1,7 @@
 import { parseFile } from "../parser";
 import type { ModuleInfo, IpInfo, PortInfo, ParameterInfo } from "../parser";
 import { readFile } from "../ipc";
+import { filePathKey } from "../file-path";
 import type { ModuleDef } from "../model";
 
 export interface FileVersion { identity: unknown; version: unknown }
@@ -18,6 +19,7 @@ export function createModuleMetadataLoader(ctx: ModuleMetadataContext): {
   modulePorts(moduleName: string): Promise<PortInfo[]>;
   moduleIpParameters(moduleName: string): Promise<ParameterInfo[]>;
   moduleParameters(moduleName: string): ParameterInfo[];
+  loadIpPorts(ip: IpInfo): Promise<{ ports: PortInfo[]; parameters: ParameterInfo[] }>;
   invalidateIps(): void;
   reset(): void;
 } {
@@ -27,14 +29,12 @@ export function createModuleMetadataLoader(ctx: ModuleMetadataContext): {
   let generation = 0;
 
   /** 只从 IP stub 提取端口和参数接口，不返回或编译 IP 内部实现。 */
-  async function loadIpPorts(name: string): Promise<{ ports: PortInfo[]; parameters: ParameterInfo[] }> {
+  async function loadIpPorts(ip: IpInfo): Promise<{ ports: PortInfo[]; parameters: ParameterInfo[] }> {
     const request = generation;
-    const key = name.toLowerCase();
+    const key = filePathKey(ip.file);
     const empty = { ports: [], parameters: [] };
     const hit = ipMetadataCache.get(key);
     if (hit) return hit;
-    const ip = ctx.ips().find((i) => i.name.toLowerCase() === key);
-    if (!ip) return empty;
     const base = ip.file.replace(/\.xci$/i, "");
     const dir = ip.file.slice(0, ip.file.lastIndexOf("/"));
     const candidates = [
@@ -49,7 +49,7 @@ export function createModuleMetadataLoader(ctx: ModuleMetadataContext): {
         const { content } = await readFile(candidate);
         if (request !== generation) return empty;
         const modules = parseFile(content, candidate);
-        const mod = modules.find((m) => m.name.toLowerCase() === key) ?? modules[0];
+        const mod = modules.find(m => m.name.toLowerCase() === ip.name.toLowerCase());
         if (mod && mod.ports.length > 0) {
           const result = { ports: mod.ports, parameters: mod.parameters ?? [] };
           ipMetadataCache.set(key, result);
@@ -82,11 +82,12 @@ export function createModuleMetadataLoader(ctx: ModuleMetadataContext): {
       const mod = moduleFileModules(def)?.find(m => m.name === def.name);
       return mod?.ports ?? [];
     }
-    return (await loadIpPorts(moduleName)).ports;
+    return (await loadIpPorts(def)).ports;
   }
 
   async function moduleIpParameters(moduleName: string): Promise<ParameterInfo[]> {
-    return (await loadIpPorts(moduleName)).parameters;
+    const def = ctx.resolveModule(moduleName);
+    return def?.isIp ? (await loadIpPorts(def)).parameters : [];
   }
 
   function moduleParameters(moduleName: string): ParameterInfo[] {
@@ -106,5 +107,5 @@ export function createModuleMetadataLoader(ctx: ModuleMetadataContext): {
     moduleFileCache.clear();
   }
 
-  return { modulePorts, moduleIpParameters, moduleParameters, invalidateIps, reset };
+  return { modulePorts, moduleIpParameters, moduleParameters, loadIpPorts, invalidateIps, reset };
 }

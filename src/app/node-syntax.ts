@@ -133,8 +133,9 @@ function runVerilator(tools: string, root: string, work: string, files: { actual
   if (!top) content += "-Wno-MULTITOP\n";
   for (const argument of options.verilatorArgs) content += `${argument}\n`;
   if (top) content += `--top-module "${top}"\n`;
-  for (const stub of stubs) {
-    const target = path.join(directory, "stubs", `${stub.name}.sv`);
+  for (const [index, stub] of stubs.entries()) {
+    if (!/^[A-Za-z_][\w$]*$/.test(stub.name)) throw new Error("Verilog 黑盒名称无效");
+    const target = path.join(directory, "stubs", String(index), `${stub.name}.sv`);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, stub.source);
     content += `"${normalize(target)}"\n`;

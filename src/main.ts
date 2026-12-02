@@ -1,5 +1,5 @@
 import "./style.css";
-import { ModuleIndex } from "./model";
+import { ModuleIndex, type DefinitionPreference } from "./model";
 
 // E2E 模式：先装 IPC mock 再初始化（invoke 在调用时才读取 __TAURI_INTERNALS__）
 if (import.meta.env.DEV && new URLSearchParams(location.search).has("e2e")) {
@@ -46,6 +46,7 @@ import { createFactsScheduler } from "./app/facts-scheduler";
 import { explainVerilatorSyntax } from "./app/diagnostic-display";
 import { syntaxDependencyFiles } from "./app/syntax-order";
 import { syntaxScope, topologyScope } from "./app/syntax-scope";
+import { emptySelection, selectDesign, selectedText } from "./app/selected-design";
 import { createStructureScanner } from "./app/structure-scanner";
 import { createCoalescedRefresh } from "./app/coalesced-refresh";
 import { StatsPanel } from "./ui/stats";
@@ -69,7 +70,7 @@ const state = {
   constraints: [] as string[],
   topName: undefined as string | undefined,
   autoTop: undefined as string | undefined,
-  definitionPreferences: new Map<string, string>(),
+  definitionPreferences: new Map<string, DefinitionPreference>(),
 };
 
 const sidebarEl = document.getElementById("sidebar")!;
@@ -227,7 +228,7 @@ const tree = new HierarchyTree(treeRootEl, {
     scheduleProjectSyntaxCheck();
   },
   onDefinitionChoices: node => analyzeDefinitionChoices(node, fileContent),
-  onSelectDefinition: (node, file) => selectDefinition(node.moduleName, file),
+  onSelectDefinition: (node, file, architecture, entityFile) => selectDefinition(node.bindingKey ?? node.moduleName, file, architecture, entityFile),
   onOpenFile: (path, line) => void navigateTo(path, line),
   onFindInstances: (name) => {
     document.getElementById("ref-panel")?.remove();
@@ -386,6 +387,8 @@ async function configureSyntaxCheck(): Promise<void> {
   saveSyntaxOptions(state.folder, next);
   problemPanel.markStale();
   if (topologyChanged) {
+    rebuildIndex();
+    signalController.invalidate();
     renderTree();
     factsDone = factsTotal = 0;
     void factsScheduler.start();
@@ -455,8 +458,17 @@ async function runProjectSyntaxCheck(): Promise<boolean> {
       if (scopeChanged) activeTopFiles = scope.files;
       if (scopeChanged && analysisScope === "top") void factsScheduler.start();
     }
-    const projectFiles = projectHdlFiles();
-    const selected = new Set(projectFiles.filter(file => analysisScope === "project" || !scope.files.size || scope.files.has(filePathKey(file))));
+    const selection = selectDesign(scope.index, scope.variants, analysisScope === "project", file => contents.get(file));
+    for (const [file, original] of contents) {
+      const key = filePathKey(file);
+      const ranges = selection.ranges.get(key);
+      if (!ranges) continue;
+      const content = selection.excluded.has(key) ? "" : selectedText(original, ranges);
+      contents.set(file, content);
+      snapshots.set(file, { file, content, encoding: "utf8" });
+    }
+    const projectFiles = projectHdlFiles().filter(file => !selection.excluded.has(filePathKey(file)));
+    const selected = new Set(projectFiles.filter(file => analysisScope === "project" || !scope.topology.length || scope.files.has(filePathKey(file))));
     const dependencySources = projectFiles.map(actual => ({ actual, library: libraries.get(filePathKey(actual)) ?? "work" }));
     const dependencies = analysisScope === "top"
       ? syntaxDependencyFiles(dependencySources, selected, file => contents.get(file.actual) ?? "")
@@ -464,7 +476,7 @@ async function runProjectSyntaxCheck(): Promise<boolean> {
     const files = [...new Set([
       ...dependencies,
       ...projectFiles.filter(file => /\.(?:vh|svh)$/i.test(file)),
-      ...syntaxOptions.vhdlLibraries.map(mapping => configuredPath(folder, mapping.file)),
+      ...syntaxOptions.vhdlLibraries.map(mapping => indexedFilePath(contents, configuredPath(folder, mapping.file))).filter(file => !selection.excluded.has(filePathKey(file))),
     ])];
     if (!files.length) {
       runningSyntaxRequest = 0;
@@ -486,28 +498,28 @@ async function runProjectSyntaxCheck(): Promise<boolean> {
     const { verilogEntityStubs, verilogPrimitiveStubs, verilogStub, vhdlSyntaxStubs, vhdlStub } = await loadSyntaxStubs();
     if (request !== syntaxSerial || folder !== state.folder) return false;
     const scopedIps = analysisScope === "project" ? state.ips : state.ips.filter(ip => scope.ipFiles.has(filePathKey(ip.file)));
-    const selectedIps = scopedIps.filter(ip => scope.index.resolve(ip.name)?.isIp);
-    const occupied = new Set(files.filter(file => /\.(?:v|sv)$/i.test(file))
-      .flatMap(file => (structures.get(file) ?? []).map(module => module.name)));
-    const ipStubs = (await Promise.all(selectedIps.map(async ip => {
-      if (occupied.has(ip.name)) return { name: ip.name, source: "" };
-      const ports = await modulePorts(ip.name);
-      const parameters = await moduleIpParameters(ip.name);
-      return { name: ip.name, source: ports.length ? verilogStub(ip.name, ports, parameters) : "" };
-    }))).filter(stub => stub.source);
+    const selectedIps = scopedIps.filter(ip => {
+      const definition = scope.index.resolve(ip.name);
+      return definition?.isIp && filePathKey(definition.file) === filePathKey(ip.file);
+    });
+    const verilogModules = files.filter(file => /\.(?:v|sv)$/i.test(file)).flatMap(file => parseFileDetail(contents.get(file) ?? "", file));
+    const occupied = new Set(verilogModules.map(module => module.name));
+    const interfaces = await Promise.all(selectedIps.map(async ip => ({ ip, ...await moduleMetadataLoader.loadIpPorts(ip) })));
+    const ipStubs = interfaces.filter(({ ip, ports }) => ports.length && !occupied.has(ip.name))
+      .map(({ ip, ports, parameters }) => ({ name: ip.name, source: verilogStub(ip.name, ports, parameters) }));
     for (const stub of ipStubs) occupied.add(stub.name);
     const vhdlFiles = files.filter(file => /\.vhdl?$/i.test(file)).map(file => ({
       file, library: libraries.get(filePathKey(file)) ?? "work", content: contents.get(file) ?? "",
     }));
     const vhdlModules = vhdlFiles.flatMap(({ file, content }) => parseFileDetail(content, file));
-    const verilogVhdlStubs = verilogEntityStubs(vhdlModules, occupied);
+    const limits: SyntaxCheckResult["diagnostics"] = [];
+    const references = new Set(verilogModules.flatMap(module => module.instances.map(instance => instance.module)));
+    const verilogVhdlStubs = verilogEntityStubs(vhdlModules, occupied, limits, references, scope.index);
     for (const stub of verilogVhdlStubs) occupied.add(stub.name);
-    const verilogModules = files.filter(file => /\.(?:v|sv)$/i.test(file)).flatMap(file => parseFileDetail(contents.get(file) ?? "", file));
     const primitiveStubs = verilogPrimitiveStubs(verilogModules, occupied);
-    const ipVhdlStubs = (await Promise.all(selectedIps.map(async ip => {
-      const ports = await modulePorts(ip.name);
-      return { name: ip.name, source: ports.length ? vhdlStub(ip.name, ports, await moduleIpParameters(ip.name)) : "" };
-    }))).filter(stub => stub.source);
+    const ipVhdlStubs = interfaces.filter(({ ports }) => ports.length).map(({ ip, ports, parameters }) => ({
+      name: ip.name, source: vhdlStub(ip.name, ports, parameters),
+    }));
     const vhdlStubs = vhdlSyntaxStubs(vhdlModules, vhdlFiles, ipVhdlStubs);
     const stubs = [...ipStubs, ...verilogVhdlStubs, ...primitiveStubs];
     if (request !== syntaxSerial || folder !== state.folder) return false;
@@ -519,10 +531,12 @@ async function runProjectSyntaxCheck(): Promise<boolean> {
     };
     const checkedSources = new Map([...contents].map(([file, content]) => [filePathKey(file), content]));
     syntaxBackendStarted = true;
-    const result = await runSyntaxCheck(folder, files, top, request, progress => {
+    const backendTop = scope.topology[0]?.bindingKey?.startsWith("vhdl:") ? undefined : top;
+    const result = await runSyntaxCheck(folder, files, backendTop, request, progress => {
       if (request === syntaxSerial) problemPanel.update(progress);
     }, stubs, options, [...snapshots.values()], vhdlStubs);
     if (request !== syntaxSerial || folder !== state.folder) return false;
+    result.diagnostics.push(...limits);
     if (!syntaxChangedWhileRunning) explainVerilatorSyntax(result.diagnostics, file => checkedSources.get(filePathKey(file)));
     runningSyntaxRequest = 0;
     lastSyntaxResult = result;
@@ -586,7 +600,7 @@ async function exportSyntaxReport(format: "html" | "csv"): Promise<void> {
       name: analysisScope === "project" ? "全部工程" : `当前顶层（${effectiveAnalysisTop() ?? "未指定"}）`,
       discoveredHdl: discovered.size, selectedHdl: [...discovered].filter(inAnalysisScope).length,
     };
-    const context = { options: lastSyntaxOptions ?? syntaxOptions, facts: factsScheduler.values().filter(item => inAnalysisScope(item.file)), scope, issues: scanIssues, stale: problemPanel.isStale, failure: problemPanel.failureMessage };
+    const context = { options: lastSyntaxOptions ?? syntaxOptions, facts: factsScheduler.values().filter(item => inAnalysisScope(item.file) && !activeSelection.excluded.has(filePathKey(item.file))), scope, issues: scanIssues, stale: problemPanel.isStale, failure: problemPanel.failureMessage };
     const content = format === "html" ? syntaxReportHtml(folder, reportResult, generated, context) : syntaxReportCsv(reportResult, context);
     const path = await saveReportDialog(format, `${folder}/${reportFileName(folder, format, generated)}`);
     if (!path) return;
@@ -607,6 +621,8 @@ function reportFileName(folder: string, format: "html" | "csv", date: Date): str
 let factsDone = 0, factsTotal = 0;
 let analysisScope: "top" | "project" = "top";
 let activeTopFiles = new Set<string>();
+let activeSelection = emptySelection();
+let activeAnalysisIndex = state.index;
 let scanIssues: ScanIssue[] = [];
 let activeTopology: import("./model/hierarchy").TreeNode[] = [];
 const statsPanel = new StatsPanel(document.getElementById("stats-root")!, {
@@ -660,7 +676,7 @@ const moduleMetadataLoader = createModuleMetadataLoader({
   fileContent,
   fileToken,
 });
-const { modulePorts, moduleIpParameters, moduleParameters } = moduleMetadataLoader;
+const { modulePorts, moduleParameters } = moduleMetadataLoader;
 
 /** 打开中的标签页用当前缓冲区（含未保存修改），否则用扫描缓存。两组标签都查。 */
 function fileContent(file: string): string | undefined {
@@ -887,11 +903,9 @@ const workspace = createEditorWorkspace([editor, editor2], {
     if (state.contents.get(path)?.content !== content) markResultsStale();
     state.contents.set(path, { content, encoding, mtime });
     updateStructure(path, content);
-    if (inAnalysisScope(path)) {
-      factsScheduler.schedule(path);
-      refreshFactsViews();
-      scheduleProjectSyntaxCheck(2000);
-    }
+    factsScheduler.schedule(path);
+    refreshFactsViews();
+    scheduleProjectSyntaxCheck(2000);
   },
   onActiveChange: group => {
     bottomPanels.restoreEditor();
@@ -919,8 +933,9 @@ const { groups, activeGroup, focusGroup, navigateTo, navBack, navForward,
 const factsViewRefresh = createCoalescedRefresh(() => refreshFactsViews());
 function readFactsView() {
   const files = analysisHdlFiles();
-  const facts = factsScheduler.values().filter(item => inAnalysisScope(item.file));
-  const diagnostics = factsScheduler.diagnosticValues().filter(item => inAnalysisScope(item.file));
+  const facts = factsScheduler.values().filter(item => inAnalysisScope(item.file) && !activeSelection.excluded.has(filePathKey(item.file)));
+  const diagnostics = factsScheduler.diagnosticValues().filter(item => !item.file || inAnalysisScope(item.file) && !activeSelection.excluded.has(filePathKey(item.file)))
+    .concat(activeSelection.limitations.filter(item => analysisScope === "project" || !activeTopFiles.size || activeTopFiles.has(filePathKey(item.file))));
   return { revision: factsScheduler.diagnosticsRevision, scope: analysisScope, topFiles: activeTopFiles, files, facts, diagnostics };
 }
 let factsView: ReturnType<typeof readFactsView> | undefined;
@@ -933,7 +948,7 @@ function refreshFactsViews(): void {
     combinedView = { builtin: diagnostics, external: lastSyntaxResult, diagnostics: lastSyntaxResult ? [...diagnostics, ...lastSyntaxResult.diagnostics] : diagnostics };
   }
   problemPanel.setScope(analysisScope, effectiveAnalysisTop());
-  problemPanel.setBuiltins(diagnostics, factsDone > 0, factsScheduler.running || factsTotal > 0 && factsDone < factsTotal);
+  problemPanel.setBuiltins(diagnostics, factsDone > 0 || diagnostics.length > 0, factsScheduler.running || factsTotal > 0 && factsDone < factsTotal);
   statsPanel.render({
     facts,
     files,
@@ -946,6 +961,7 @@ function refreshFactsViews(): void {
     scope: analysisScope,
     topName: effectiveAnalysisTop(),
     topology: activeTopology,
+    limitedFiles: activeSelection.limitedFiles,
   });
   refreshProblemMarkers();
 }
@@ -953,6 +969,7 @@ function refreshFactsViews(): void {
 function setAnalysisScope(scope: "top" | "project"): void {
   if (analysisScope === scope) return;
   analysisScope = scope;
+  renderTree();
   if (runningSyntaxRequest) syntaxChangedWhileRunning = true;
   problemPanel.markStale();
   factsDone = factsTotal = 0;
@@ -962,7 +979,8 @@ function setAnalysisScope(scope: "top" | "project"): void {
 }
 
 function inAnalysisScope(file: string): boolean {
-  return analysisScope === "project" || !activeTopFiles.size || activeTopFiles.has(filePathKey(file));
+  const key = filePathKey(file);
+  return (!activeSelection.excluded.has(key) || activeSelection.limitedFiles.has(key)) && (analysisScope === "project" || !activeTopology.length || activeTopFiles.has(key));
 }
 
 function effectiveAnalysisTop(): string | undefined {
@@ -977,8 +995,48 @@ function projectHdlFiles(): string[] {
   return [...state.contents.keys()].filter(file => /\.(?:v|sv|vh|svh|vhd|vhdl)$/i.test(file));
 }
 
+async function captureFactsInputs(signal: AbortSignal) {
+  const dirty = new Map<string, string>();
+  for (const group of groups) for (const tab of group.tabs.allTabs) {
+    if (tab.dirty && tab.path) {
+      const file = indexedFilePath(state.contents, tab.path);
+      if (state.contents.has(file)) dirty.set(file, tab.model.getValue());
+    }
+  }
+  const read = (file: string) => dirty.get(file) ?? state.contents.get(file)?.content;
+  if (dirty.size) {
+    const scanner = createStructureScanner();
+    signal.addEventListener("abort", scanner.dispose, { once: true });
+    try {
+      const structures = new Map(state.structures);
+      for (const [file, content] of dirty) structures.set(file, await scanner.scan(file, content));
+      if (signal.aborted) return [];
+      const scope = syntaxScope(structures, state.ips, state.definitionPreferences, effectiveAnalysisTop(), configuredLibraries(state.folder, syntaxOptions));
+      activeTopology = scope.topology;
+      activeTopFiles = scope.files;
+      activeAnalysisIndex = scope.index;
+      activeSelection = selectDesign(scope.index, scope.variants, analysisScope === "project", read);
+    } finally {
+      signal.removeEventListener("abort", scanner.dispose);
+      scanner.dispose();
+    }
+  } else {
+    const h = buildHierarchy(state.index, state.structures, effectiveAnalysisTop(), configuredLibraries(state.folder, syntaxOptions));
+    activeTopology = h.tops;
+    const scope = topologyScope(state.index, h.tops);
+    activeTopFiles = scope.files;
+    activeAnalysisIndex = state.index;
+    activeSelection = selectDesign(state.index, scope.variants, analysisScope === "project", read);
+  }
+  return analysisHdlFiles().filter(file => !activeSelection.excluded.has(filePathKey(file))).map(file => {
+    const ranges = activeSelection.ranges.get(filePathKey(file));
+    return { file, content: selectedText(read(file) ?? "", ranges, true), selection: ranges && JSON.stringify(ranges) };
+  });
+}
+
 const factsScheduler = createFactsScheduler({
-  files: () => analysisHdlFiles().map(file => ({ file, content: fileContent(file) ?? state.contents.get(file)!.content })),
+  files: captureFactsInputs,
+  index: () => activeAnalysisIndex,
   projectFiles: projectHdlFiles,
   priorityFile: () => activeGroup().tabs.activeTab?.path,
   result: factsViewRefresh.schedule,
@@ -989,7 +1047,7 @@ function scheduleFactsRefresh(): void {
   const tab = activeGroup().tabs.activeTab;
   if (!tab?.path) return;
   const file = indexedFilePath(state.contents, tab.path);
-  if (!state.contents.has(file) || !inAnalysisScope(file)) return;
+  if (!state.contents.has(file)) return;
   const running = factsScheduler.running;
   factsScheduler.schedule(file);
   if (!running) refreshFactsViews();
@@ -1021,20 +1079,20 @@ function updateStructure(path: string, content: string): void {
 }
 
 function rebuildIndex(): void {
-  const index = new ModuleIndex();
+  const index = new ModuleIndex(configuredLibraries(state.folder, syntaxOptions));
   for (const modules of state.structures.values()) {
     index.addStructure(modules);
   }
   for (const ip of state.ips) {
     index.addIp(ip.name, ip.file);
   }
-  for (const [name, file] of state.definitionPreferences) index.setPreferred(name, file);
+  index.restorePreferences(state.definitionPreferences);
   state.index = index;
 }
 
-function selectDefinition(name: string, file: string): void {
-  state.index.setPreferred(name, file);
-  state.definitionPreferences.set(name, normalizePath(file));
+function selectDefinition(name: string, file: string, architecture?: string, entityFile?: string): void {
+  if (!state.index.setPreferred(name, file, architecture, entityFile)) return;
+  state.definitionPreferences = state.index.savedPreferences();
   saveDefinitionPreferences();
   signalController.invalidate();
   if (runningSyntaxRequest) syntaxChangedWhileRunning = true;
@@ -1053,7 +1111,10 @@ function renderTree(): void {
   state.autoTop = h.autoTop;
   const analysisTop = effectiveAnalysisTop();
   activeTopology = analysisTop === (state.topName || state.autoTop) ? h.tops : buildHierarchy(state.index, state.structures, analysisTop, libraries).tops;
-  activeTopFiles = topologyScope(state.index, activeTopology).files;
+  const scope = topologyScope(state.index, activeTopology);
+  activeTopFiles = scope.files;
+  activeAnalysisIndex = state.index;
+  activeSelection = selectDesign(state.index, scope.variants, analysisScope === "project", file => state.contents.get(file)?.content);
   tree.render(h, state.constraints);
 }
 
@@ -1082,10 +1143,17 @@ function saveRecents(list: string[]): void {
   localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 8)));
 }
 
-function loadDefinitionPreferences(folder: string): Map<string, string> {
+function loadDefinitionPreferences(folder: string): Map<string, DefinitionPreference> {
   try {
     const saved = JSON.parse(localStorage.getItem(`rtl-viewer.definitionPreferences.${folder.toLowerCase()}`) ?? "{}");
-    return new Map(Object.entries(saved).filter((entry): entry is [string, string] => typeof entry[1] === "string").map(([name, file]) => [name, normalizePath(file)]));
+    const preferences = new Map<string, DefinitionPreference>();
+    for (const [key, value] of Object.entries(saved)) {
+      if (typeof value === "string") preferences.set(key, value);
+      else if (value && typeof value === "object" && "file" in value && typeof value.file === "string"
+        && (!("architecture" in value) || typeof value.architecture === "string")
+        && (!("entityFile" in value) || typeof value.entityFile === "string")) preferences.set(key, value as DefinitionPreference);
+    }
+    return preferences;
   } catch {
     return new Map();
   }
@@ -1171,6 +1239,7 @@ async function openFolder(folder: string): Promise<void> {
   factsDone = factsTotal = 0;
   analysisScope = "top";
   activeTopFiles = new Set();
+  activeSelection = emptySelection();
   scanIssues = [];
   activeTopology = [];
   statsPanel.render({ facts: [], files: [], diagnostics: [], done: 0, total: 0, running: false, stale: false, scope: "top" });

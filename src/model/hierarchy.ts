@@ -1,7 +1,6 @@
-import { filePathKey } from "../file-path";
 import type { HdlLang, InstanceInfo, ModuleInfo } from "../parser";
 import { isVendorPrimitive } from "./vendor-primitives";
-import { ModuleIndex, bindModuleParts, moduleIdentity, selectModuleParts } from "./index";
+import { ModuleIndex, boundInstances, type DefinitionChoice } from "./index";
 
 export { isVendorPrimitive };
 
@@ -33,8 +32,8 @@ export function findInstancesOf(
   return sites;
 }
 
-export interface DefinitionCandidate {
-  file: string;
+export interface DefinitionCandidate extends DefinitionChoice {
+  selected?: boolean;
   line: number;
   recommended?: boolean;
   match?: "match" | "mismatch" | "unknown";
@@ -48,6 +47,8 @@ export interface TreeNode {
   label: string;
   moduleName: string;
   referenceLanguage?: HdlLang;
+  bindingKey?: string;
+  explicitArchitecture?: string;
   kind: NodeKind;
   file?: string;
   line?: number;
@@ -104,25 +105,33 @@ function autoPickTop(
   candidates: string[],
   index: ModuleIndex,
   structByModule: Map<string, ModuleInfo>,
-  childIdentity: (owner: ModuleInfo, instance: InstanceInfo) => string,
   rootPrefix = "",
 ): string | undefined {
   if (candidates.length === 0) return undefined;
   const sizeCache = new Map<string, number>();
   const childrenOf = (key: string): string[] => {
     const module = structByModule.get(key);
-    return module?.instances.map(inst => childIdentity(module, inst)) ?? [];
+    if (!module) return [];
+    return module.instances.flatMap(inst => {
+      const child = index.instanceKey(module.file, inst);
+      // 自动将测试台解包为 DUT 时，新的独立顶层必须仍能选中同一实现。
+      return !inst.architecture || index.binding(child).selected?.architecture?.toLowerCase() === inst.architecture ? [child] : [];
+    });
   };
   const reachableSize = (root: string): number => {
     const cached = sizeCache.get(root);
     if (cached !== undefined) return cached;
     const seen = new Set<string>();
-    const stack = [root];
+    const stack: { key: string; architecture?: string }[] = [{key: root}];
     while (stack.length > 0) {
-      const cur = stack.pop()!;
-      if (seen.has(cur)) continue;
-      seen.add(cur);
-      for (const child of childrenOf(cur)) stack.push(child);
+      const {key, architecture} = stack.pop()!;
+      const choice = index.binding(key, architecture).selected;
+      const variant = key + "|" + (choice?.architecture?.toLowerCase() ?? architecture ?? "");
+      if (seen.has(variant)) continue;
+      seen.add(variant);
+      if (choice) for (const inst of boundInstances(choice)) {
+        stack.push({key: index.instanceKey(choice.file, inst), architecture: inst.architecture});
+      }
     }
     sizeCache.set(root, seen.size);
     return seen.size;
@@ -160,7 +169,7 @@ function autoPickTop(
       bestSize = size;
     }
   }
-  return best === undefined ? undefined : structByModule.get(best)?.name ?? candidates.find(name => index.identity(name) === best);
+  return best === undefined ? undefined : index.topLabel(best);
 }
 
 /**
@@ -173,133 +182,68 @@ export function buildHierarchy(
   index: ModuleIndex,
   structures: Map<string, ModuleInfo[]>,
   topName?: string,
-  libraries: ReadonlyMap<string, string> = new Map(),
+  libraries?: ReadonlyMap<string, string>,
 ): Hierarchy {
+  if (libraries) index.configureLibraries(libraries);
   const structByModule = new Map<string, ModuleInfo>();
-  const partsByModule = new Map<string, ModuleInfo[]>();
-  for (const modules of structures.values()) {
-    for (const m of modules) {
-      const key = moduleIdentity(m.name, !!m.vhdl);
-      const parts = partsByModule.get(key) ?? [];
-      parts.push(m); partsByModule.set(key, parts);
-    }
-  }
-  for (const [key, parts] of partsByModule) {
-    const { name, vhdl } = parts[0];
-    const language = vhdl ? "vhdl" : "verilog";
-    if (index.problem(name, language) || index.resolve(name, language)?.isIp) continue;
-    const preferred = index.preferredFile(name, language);
-    const { implementation } = bindModuleParts(selectModuleParts(parts, preferred));
-    if (implementation) structByModule.set(key, implementation);
-  }
-
-  const fileLibraries = new Map([...libraries].map(([file, library]) => [filePathKey(file), library.toLowerCase()]));
-  const hasUnisimLibrary = [...fileLibraries.values()].includes("unisim");
-  const libraryOf = (file: string) => fileLibraries.get(filePathKey(file)) ?? "work";
-  const bindLibrary = (name: string, library: string) => {
-    const candidates = (partsByModule.get(moduleIdentity(name, true)) ?? []).filter(part => libraryOf(part.file) === library);
-    return { ...bindModuleParts(selectModuleParts(candidates, index.preferredFile(name, "vhdl"))), candidates, library };
-  };
-  const bindings = new Map<string, ReturnType<typeof bindLibrary>>();
-  function primitiveBinding(owner: ModuleInfo, instance: InstanceInfo) {
-    if (!instance.library || (instance.library !== "unisim" && !isVendorPrimitive(instance.module, true))) return undefined;
-    const library = instance.library === "work" ? libraryOf(owner.file) : instance.library;
-    const key = `${library}.${instance.module.toLowerCase()}`;
-    if (!bindings.has(key)) bindings.set(key, bindLibrary(instance.module, library));
-    const binding = bindings.get(key)!;
-    if (instance.library === "work" && !binding.candidates.length && index.resolve(instance.module, "vhdl")?.isIp) return undefined;
-    return binding;
-  }
-  function childIdentity(owner: ModuleInfo, instance: InstanceInfo) {
-    const binding = primitiveBinding(owner, instance);
-    if (binding && !binding.candidates.length) return `${binding.library}.${instance.module.toLowerCase()}`;
-    return index.identity(instance.module, owner.vhdl ? "vhdl" : "verilog");
-  }
-
   const instantiated = new Set<string>();
-  for (const m of structByModule.values()) {
-    for (const inst of m.instances) {
-      instantiated.add(childIdentity(m, inst));
+  const seen = new Set<string>();
+  const edges = (key: string, architecture?: string) => {
+    const id = architecture ? key + "(" + architecture + ")" : key;
+    if (seen.has(id)) return;
+    seen.add(id);
+    const choice = index.binding(key, architecture).selected;
+    const structure = choice?.implementation.structure;
+    if (!structure) return;
+    const instances = boundInstances(choice);
+    if (!architecture) structByModule.set(key, { ...structure, instances });
+    for (const instance of instances) {
+      const child = index.instanceKey(structure.file, instance);
+      instantiated.add(child);
+      if (instance.architecture) edges(child, instance.architecture);
     }
-  }
-
-  const topCandidates = index
-    .allNames()
-    .filter(name => !index.resolve(name)?.isIp && !instantiated.has(index.identity(name)));
-
-  const autoTop = autoPickTop(topCandidates, index, structByModule, childIdentity, commonDirPrefix([...structures.keys()]));
-  const chosenTop = topName ?? autoTop;
-
-  const buildNode = (
-    moduleName: string,
-    label: string,
-    key: string,
-    ancestors: Set<string>,
-    referenceLanguage?: HdlLang,
-    binding?: ReturnType<typeof bindLibrary>,
-    library?: string,
-  ): TreeNode => {
-    const def = binding ? binding.definition : index.resolve(moduleName, referenceLanguage);
-    const isIp = def && "isIp" in def && def.isIp;
-    const problem = binding ? binding.problem : index.problem(moduleName, referenceLanguage);
-    const identity = binding ? `${binding.library}.${moduleName.toLowerCase()}` : index.identity(moduleName, referenceLanguage);
-    const candidates = binding ? binding.candidates : index.candidates(moduleName, referenceLanguage);
-    const allowPrimitive = binding?.library === "unisim" ? !hasUnisimLibrary : !library || library === "work";
-    const primitive = !def && !problem && allowPrimitive && isVendorPrimitive(moduleName, referenceLanguage === "vhdl");
-    const node: TreeNode = {
-      key,
-      label,
-      moduleName,
-      ...(referenceLanguage ? { referenceLanguage } : {}),
-      kind: def ? (isIp ? "ip" : "module") : primitive ? "primitive" : "unresolved",
-      ...(binding ? { bindingFiles: [...new Set((problem ? candidates : [def, binding.implementation]).flatMap(part => part ? [part.file] : []))] } : {}),
-      file: def?.file,
-      line: def?.line,
-      recursive: ancestors.has(identity),
-      children: [],
-      ...(candidates.length > 1 ? { definitionCandidates: candidates.map(candidate => ({ file: candidate.file, line: candidate.line })) } : {}),
-      ...(problem ? { problem } : {}),
-    };
-    if (node.recursive || problem || isIp) return node;
-    const struct = binding ? binding.implementation : structByModule.get(identity);
-    if (!struct || struct.instances.length === 0) return node;
-    // children 懒构建：getter 首次访问时才物化直接子节点（子节点的 children 同样懒）。
-    // 菱形复用高的工程例化路径数随深度指数增长，全量展开会组合爆炸；
-    // UI 只渲染展开的行，懒构建让成本随实际访问的层级走。
-    const nextAncestors = new Set(ancestors).add(identity);
-    let built: TreeNode[] | undefined;
-    Object.defineProperty(node, "children", {
-      enumerable: true,
-      get: () => {
-        built ??= struct.instances.map((inst) => {
-          const child = buildNode(inst.module, inst.inst, `${key}/${inst.inst}`, nextAncestors, struct.vhdl ? "vhdl" : "verilog", primitiveBinding(struct, inst), inst.library);
-          child.instFile = struct.file;
-          child.instLine = inst.line;
-          return child;
-        });
-        return built;
-      },
-    });
-    return node;
   };
+  for (const key of index.keys()) edges(key);
+  const topCandidates = [...index.keys()].filter(key => !index.binding(key).definition?.isIp && !instantiated.has(key)).map(key => index.topLabel(key));
+  const autoTop = autoPickTop(topCandidates, index, structByModule, commonDirPrefix([...structures.keys()]));
+  const chosenTop = topName ?? autoTop;
+  const mappedUnisim = libraries && [...libraries.values()].some(lib => lib.toLowerCase() === "unisim");
 
-  const tops: TreeNode[] = [];
-  if (chosenTop) {
-    tops.push(buildNode(chosenTop, chosenTop, chosenTop, new Set()));
+  function buildNode(identity: string, moduleName: string, label: string, key: string, ancestors: Set<string>, language?: HdlLang, instance?: InstanceInfo): TreeNode {
+    const binding = index.binding(identity, instance?.architecture);
+    const { definition, selected, problem } = binding;
+    const implementation = selected?.implementation;
+    const variant = selected?.architecture ? identity + "(" + selected.architecture + ")" : identity;
+    const allowPrimitive = instance?.library === "unisim" ? !mappedUnisim : !instance?.library || instance.library === "work";
+    const primitive = !problem && allowPrimitive && isVendorPrimitive(moduleName, language === "vhdl");
+    const node: TreeNode = {
+      key, label, moduleName, bindingKey: identity, explicitArchitecture: instance?.architecture, referenceLanguage: language,
+      kind: definition ? definition.isIp ? "ip" : "module" : primitive ? "primitive" : "unresolved",
+      file: definition?.file, line: definition?.line, recursive: ancestors.has(variant), children: [],
+      bindingFiles: [...new Set((selected ? [selected.definition, selected.implementation] : binding.parts).filter(part => !part.isIp).map(part => part.file))],
+      ...(problem && { problem }),
+      ...(binding.options.length > 1 && { definitionCandidates: binding.options.map(option => ({
+        file: option.file, line: option.line, architecture: option.architecture, entityFile: option.entityFile, selected: option === selected,
+      })) }),
+    };
+    const instances = boundInstances(selected);
+    if (!implementation || !instances.length || node.recursive) return node;
+    const next = new Set(ancestors).add(variant);
+    let children: TreeNode[] | undefined;
+    Object.defineProperty(node, "children", { enumerable: true, get: () => children ??= instances.map(inst => {
+      const child = buildNode(index.instanceKey(implementation.file, inst), inst.module, inst.inst, key + "/" + inst.inst, next, implementation.vhdl ? "vhdl" : "verilog", inst);
+      child.instFile = implementation.file;
+      child.instLine = inst.line;
+      return child;
+    }) });
+    return node;
   }
 
-  // 未使用 = 无父（未被任何模块例化）且无子（自身不例化任何模块）的孤儿模块；
-  // tb 等有子的顶层候选、被其他顶层收纳的模块都不算
-  const unused = index
-    .allDefs()
-    .filter(
-      (d) =>
-        !d.isIp &&
-        !instantiated.has(moduleIdentity(d.name, !!d.vhdl)) &&
-        (structByModule.get(moduleIdentity(d.name, !!d.vhdl))?.instances.length ?? 0) === 0 &&
-        (chosenTop === undefined || moduleIdentity(d.name, !!d.vhdl) !== index.identity(chosenTop)),
-    )
-    .map((d) => ({ name: d.name, file: d.file, line: d.line }));
-
+  const root = chosenTop && index.identity(chosenTop);
+  const tops = root && chosenTop ? [buildNode(root, chosenTop, chosenTop, chosenTop, new Set())] : [];
+  const unused = index.allDefs().filter(def => {
+    const key = index.keyOf(def);
+    return !def.isIp && !instantiated.has(key) && !structByModule.get(key)?.instances.length && key !== root;
+  }).map(({name, file, line}) => ({name, file, line}));
   return { tops, topCandidates, autoTop, unused };
 }

@@ -19,7 +19,7 @@ export function analyzeDefinitionChoices(node: TreeNode, fileContent: (file: str
   const usedParameters = parameters.flatMap(parameter => parameter.name ? [parameter.name] : []);
   if (!usedPorts.length && !usedParameters.length) return candidates;
 
-  const parsed = candidates.map(candidate => ({ candidate, modules: definitionModules(candidate.file, node.moduleName, fileContent) }));
+  const parsed = candidates.map(candidate => ({ candidate, modules: definitionModules(candidate.entityFile ?? candidate.file, node.moduleName, fileContent) }));
   const evaluated = parsed.map(({ candidate, modules }) => evaluateCandidate(candidate, modules, parsed.flatMap(item => item.modules ?? []), usedPorts, usedParameters));
   const matches = evaluated.filter(candidate => candidate.match === "match");
   if (matches.length === 1 && evaluated.every(candidate => candidate.match !== "unknown")) {
@@ -44,7 +44,9 @@ function evaluateCandidate(
   usedParameters: string[],
 ): DefinitionCandidate {
   if (!ownModules?.length) return { ...candidate, match: "unknown", reason: "无法读取或解析此候选定义" };
-  const { definition, implementation, problem } = bindModuleParts(selectModuleParts(allModules, candidate.file));
+  const { definition, implementation, problem } = candidate.entityFile
+    ? { definition: ownModules.find(module => module.vhdl?.entity), implementation: undefined, problem: undefined }
+    : bindModuleParts(selectModuleParts(allModules, candidate.file));
   const module = definition ?? implementation;
   if (problem || !module) return { ...candidate, match: "unknown", reason: "无法确定此候选的接口定义" };
   const normalize = detectLang(module.file) === "vhdl" ? (name: string) => name.toLowerCase() : (name: string) => name;

@@ -11,6 +11,7 @@ import { parseFile, parseFileDetail, scanStructure } from "../src/parser";
 import { syntaxDependencyFiles } from "../src/app/syntax-order";
 import { configuredLibraries } from "../src/app/syntax-options";
 import { syntaxScope } from "../src/app/syntax-scope";
+import { emptySelection, selectDesign, selectedText } from "../src/app/selected-design";
 import * as syntaxStubs from "../src/app/syntax-stubs";
 import { createStructureScanner } from "../src/app/structure-scanner";
 
@@ -24,8 +25,8 @@ function setup() {
   const old: SyntaxCheckResult = { requestId: 1, checkedFiles: 1, cancelled: false, backends: [{ name: "verilator", version: "old", files: 1, status: "completed" }], diagnostics: [] };
   panel.finish(old);
   const context = vm.createContext({
-    window, Date, filePathKey, indexedFilePath, configuredLibraries, syntaxScope, createStructureScanner, loadSyntaxStubs: async () => syntaxStubs, parseFile, parseFileDetail,
-    syntaxScopeScanner: undefined, syntaxBackendStarted: false, activeTopFiles: new Set(), activeTopology: [], effectiveAnalysisTop: () => undefined,
+    window, Date, filePathKey, indexedFilePath, configuredLibraries, syntaxScope, selectDesign, selectedText, createStructureScanner, loadSyntaxStubs: async () => syntaxStubs, parseFile, parseFileDetail,
+    syntaxScopeScanner: undefined, syntaxBackendStarted: false, activeSelection: emptySelection(), activeTopFiles: new Set(), activeTopology: [], effectiveAnalysisTop: () => undefined,
     state: { folder: "D:/p", ips: [], structures: new Map(), contents: new Map(), definitionPreferences: new Map() },
     projectReady: true, scanIssues: [], syntaxRefreshTimer: undefined, syntaxSerial: 1, runningSyntaxRequest: 0, syntaxChangedWhileRunning: false,
     syntaxOptions: { ...emptySyntaxCheckOptions }, lastSyntaxOptions: { ...emptySyntaxCheckOptions }, lastSyntaxResult: old,
@@ -177,4 +178,20 @@ it("保存对话框期间重新分析时，导出固定的完整结果快照", a
   const output = context.writeFile.mock.calls[0][1];
   expect(output).toContain("完整结果");
   expect(output).not.toContain("部分结果");
+});
+
+it("桌面全部工程改选 XCI 后，两个后端只收到选中目录的一个黑盒", async () => {
+  const {context,old}=setup();
+  const ips=["a","b"].map(dir=>({name:"core",file:"D:/p/"+dir+"/core.xci"}));
+  context.state.ips=ips;
+  context.state.definitionPreferences.set("core",ips[1].file);
+  context.moduleMetadataLoader.loadIpPorts=vi.fn(async (ip:{file:string})=>({ports:[{name:ip.file===ips[1].file?"chosen":"rejected",direction:"input"}],parameters:[]}));
+  context.runSyntaxCheck.mockResolvedValue(old);
+  expect(await context.runProjectSyntaxCheck()).toBe(true);
+  expect(context.moduleMetadataLoader.loadIpPorts).toHaveBeenCalledExactlyOnceWith(ips[1]);
+  for(const parameter of [5,8]) {
+    const stubs=context.runSyntaxCheck.mock.calls[0][parameter];
+    expect(stubs).toHaveLength(1);
+    expect(stubs[0].source).toContain("chosen");
+  }
 });

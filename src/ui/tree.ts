@@ -23,7 +23,7 @@ export interface TreeCallbacks {
   /** 打开冲突选择菜单时按需分析候选接口 */
   onDefinitionChoices?(node: TreeNode): DefinitionCandidate[];
   /** 同名定义中明确指定一个实现 */
-  onSelectDefinition?(node: TreeNode, file: string): void;
+  onSelectDefinition?(node: TreeNode, file: string, architecture?: string, entityFile?: string): void;
 }
 
 export class HierarchyTree {
@@ -226,10 +226,11 @@ export class HierarchyTree {
     row.addEventListener("focus", () => label.scrollIntoView?.({ block: "nearest", inline: "nearest" }));
     const hasDefinitionChoices = (node.definitionCandidates?.length ?? 0) > 1;
     if (node.kind === "ip" || node.problem || hasDefinitionChoices) {
-      const interactive = !!node.problem || hasDefinitionChoices;
+      const interactive = hasDefinitionChoices;
       const badge = document.createElement(interactive ? "button" : "span");
       badge.className = "tree-badge";
-      badge.textContent = node.problem ? "定义冲突" : hasDefinitionChoices ? "多定义" : "IP";
+      badge.textContent = node.problem ? node.explicitArchitecture && !hasDefinitionChoices ? "实现未解析" : "定义冲突" : hasDefinitionChoices ? "多定义" : "IP";
+      if (node.problem) badge.title = node.problem;
       if (interactive) {
         const button = badge as HTMLButtonElement;
         button.type = "button";
@@ -302,7 +303,10 @@ export class HierarchyTree {
     const candidates = this.callbacks.onDefinitionChoices?.(node) ?? node.definitionCandidates ?? [];
     const files = candidates.map(candidate => candidate.file);
     return candidates.flatMap(candidate => {
-      const label = definitionLabel(candidate.file, files);
+      const implementation = definitionLabel(candidate.file, files);
+      const declarations = candidates.filter(item => item.file === candidate.file && item.architecture === candidate.architecture);
+      const entity = candidate.entityFile && declarations.length > 1 ? " · " + definitionLabel(candidate.entityFile, declarations.map(item => item.entityFile!)) : "";
+      const label = (candidate.architecture ? candidate.architecture + " · " : "") + implementation + entity;
       return [
         {
           label: `查看此定义：${label}`,
@@ -312,8 +316,10 @@ export class HierarchyTree {
         {
           label: `使用此定义：${label}${candidate.recommended ? "（推荐）" : ""}`,
           title: `${candidate.file}${candidate.reason ? `\n${candidate.reason}` : ""}`,
-          checked: candidate.file === node.file,
-          action: () => this.callbacks.onSelectDefinition?.(node, candidate.file),
+          checked: candidate.selected ?? candidate.file === node.file,
+          action: () => candidate.architecture
+            ? this.callbacks.onSelectDefinition?.(node, candidate.file, candidate.architecture, candidate.entityFile)
+            : this.callbacks.onSelectDefinition?.(node, candidate.file),
         },
       ];
     });

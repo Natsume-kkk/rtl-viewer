@@ -1,4 +1,5 @@
 import type { FileFacts } from "../analysis/facts";
+import type { ModuleIndex } from "../model";
 import type { RuleDiagnostic } from "../analysis/general-rules";
 import { analysisFailure } from "../analysis/check-file";
 import { runProjectRules } from "../analysis/project-rules";
@@ -6,11 +7,13 @@ import { runProjectRules } from "../analysis/project-rules";
 interface FactsInput {
   file: string;
   content: string;
+  selection?: string;
 }
 
 interface FactsSchedulerContext {
-  files(): FactsInput[];
+  files(signal: AbortSignal): FactsInput[] | Promise<FactsInput[]>;
   projectFiles?(): string[];
+  index?(): ModuleIndex;
   priorityFile(): string | undefined;
   result(facts: FileFacts): void;
   progress(done: number, total: number): void;
@@ -43,6 +46,8 @@ export function createFactsScheduler(context: FactsSchedulerContext, analyzer?: 
   let running = false;
   let diagnosticsRevision = 0;
   let scopedFiles = new Set<string>();
+  let completedScope: Map<string, string | undefined> | undefined;
+  let preparing: AbortController | undefined;
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
   const refreshFiles = new Set<string>();
 
@@ -70,10 +75,12 @@ export function createFactsScheduler(context: FactsSchedulerContext, analyzer?: 
   }
 
   function refreshProjectRules(): void {
-    projectDiagnostics = runProjectRules([...facts.values()].filter(item => scopedFiles.has(item.file)));
+    projectDiagnostics = runProjectRules([...facts.values()].filter(item => scopedFiles.has(item.file)), undefined, context.index?.());
   }
 
   function resetWorker(): void {
+    preparing?.abort();
+    preparing = undefined;
     worker?.terminate();
     worker = undefined;
     const error = new Error("分析已取消");
@@ -138,19 +145,42 @@ export function createFactsScheduler(context: FactsSchedulerContext, analyzer?: 
     projectDiagnostics = [];
     diagnosticsRevision++;
     const priority = context.priorityFile();
-    const allInputs = context.files();
+    const controller = new AbortController();
+    preparing = controller;
+    let allInputs: FactsInput[];
+    try {
+      const captured = context.files(controller.signal);
+      allInputs = Array.isArray(captured) ? captured : await captured;
+    } catch (error) {
+      if (generation !== request) return;
+      failures.set("", analysisFailure("", error));
+      diagnosticsRevision++;
+      context.progress(0, 0);
+      running = false;
+      completedScope = new Map();
+      context.complete(false);
+      return;
+    } finally {
+      if (preparing === controller) preparing = undefined;
+    }
+    if (generation !== request) return;
+    failures.delete("");
     scopedFiles = new Set(allInputs.map(input => input.file));
-    const inputs = selected && !resume ? allInputs.filter(input => selected.has(input.file)) : allInputs;
-    context.progress(0, inputs.length);
+    const inputs = selected && !resume ? allInputs.filter(input => selected.has(input.file) || completedScope &&
+      (!completedScope.has(input.file) || completedScope.get(input.file) !== input.selection)) : allInputs;
+    const carried = completedScope ? allInputs.length - inputs.length : 0;
+    const total = carried + inputs.length;
+    context.progress(carried, total);
     inputs.sort((a, b) => Number(b.file === priority) - Number(a.file === priority) || a.file.localeCompare(b.file));
     for (let index = 0; index < inputs.length; index++) {
       if (request !== generation) return;
       const input = inputs[index];
       await update(input.file, input.content, request);
       if (request !== generation) return;
-      context.progress(index + 1, inputs.length);
+      context.progress(carried + index + 1, total);
     }
     if (request === generation) {
+      completedScope = new Map(allInputs.filter(input => facts.has(input.file) || failures.has(input.file)).map(input => [input.file, input.selection]));
       running = false;
       refreshProjectRules();
       diagnosticsRevision++;
@@ -190,6 +220,7 @@ export function createFactsScheduler(context: FactsSchedulerContext, analyzer?: 
     failures.clear();
     versions.clear();
     scopedFiles.clear();
+    completedScope = undefined;
     projectDiagnostics = [];
     cancel();
   }

@@ -91,3 +91,19 @@ it("IP 缓存失效后重新读取最新接口", async () => {
   loader.invalidateIps();
   expect((await loader.modulePorts("core")).map(port => port.name)).toEqual(["a", "q"]);
 });
+
+it("同名 XCI 改选后读取所选目录的真实接口与参数", async () => {
+  vi.mocked(readFile).mockImplementation(async file => ({
+    content: file.startsWith("a/") ? "module core #(parameter A=1)(input a); endmodule" : "module core #(parameter B=2)(input b); endmodule",
+    encoding:"utf8", mtime:1,
+  }));
+  const index = new ModuleIndex();
+  const ips = ["a/core.xci","b/core.xci"].map(file => ({name:"core",file}));
+  for (const ip of ips) index.addIp(ip.name,ip.file);
+  const loader = createModuleMetadataLoader({ ips:() => ips, resolveModule:name => index.resolve(name), fileContent:() => undefined, fileToken:file => ({identity:file,version:1}) });
+  for (const prefix of ["b","a","b"]) {
+    index.setPreferred("core", prefix + "/core.xci");
+    expect((await loader.modulePorts("core")).map(p => p.name)).toEqual([prefix]);
+    expect((await loader.moduleIpParameters("core")).map(p => p.name)).toEqual([prefix.toUpperCase()]);
+  }
+});

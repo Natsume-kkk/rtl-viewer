@@ -100,6 +100,7 @@ export interface DefinitionFacts {
 
 export interface InstanceFacts {
   module: string;
+  library?: string;
   scope: string;
   line: number;
   connections: PortConnection[];
@@ -255,7 +256,7 @@ export function analyzeFileFacts(file: string, content: string): FileFacts {
     markGenerateDrivers(clean, ranges, [...concurrentAssignments, ...processes.flatMap(process => process.assignments)]);
   }
   const instances = modules.flatMap(module => module.instances.map(instance => ({
-    module: instance.module,
+    module: instance.module, ...(instance.library && { library: instance.library }),
     scope: instance.start === undefined ? identifierKey(module.name, language) : scopeAtOffset(scopes, instance.start),
     line: instance.line,
     connections: instance.connections ?? [],
@@ -689,13 +690,19 @@ function positionalInstances(clean: string, language: HdlLang, starts: number[])
 
 function continuousAssignments(clean: string, language: HdlLang, starts: number[], ranges: { index: number; text: string }[], scopes: { name: string; start: number; end: number }[]): AssignmentFacts[] {
   const result: AssignmentFacts[] = [];
-  const pattern = language === "vhdl" ? /(?:^|;)\s*([A-Za-z_]\w*)\s*<=\s*([^;]+);/gm : /\bassign\s+([A-Za-z_]\w*)\s*=\s*([^;]+);/g;
+  const pattern = language === "vhdl" ? /(?:^|;)\s*(?<base>[A-Za-z_]\w*)\s*<=\s*(?<rhs>[^;]+);/gmd
+    : /\bassign\s+(?<base>[A-Za-z_][\w$]*)(?<select>(?:\s*\[[^\];]+\])*)\s*=\s*(?<rhs>[^;]+);/gd;
   for (const match of clean.matchAll(pattern)) {
-    const assignmentIndex = match.index! + match[0].indexOf(match[1]);
+    const { base, select = "", rhs } = match.groups!;
+    const assignmentIndex = match.indices!.groups!.base[0];
     if (ranges.some(range => assignmentIndex >= range.index && assignmentIndex < range.index + range.text.length)) continue;
-    const expression = analyzeExpression(match[2], language === "vhdl");
+    const expression = analyzeExpression(rhs, language === "vhdl");
+    const selectors = select ? analyzeExpression(select, false) : undefined;
     result.push({
-      target: match[1], targetText: match[1], operator: language === "vhdl" ? "<=" : "=", line: lineAt(starts, assignmentIndex), processIndex: -1, conditions: [], reads: [...expression.reads, ...expression.blockedReads], expression: match[2], scope: scopeAtOffset(scopes, assignmentIndex), sourceOffset: assignmentIndex,
+      target: base, targetText: base + select, operator: language === "vhdl" ? "<=" : "=",
+      line: lineAt(starts, assignmentIndex), processIndex: -1, conditions: [],
+      reads: [...expression.reads, ...expression.blockedReads, ...(selectors?.reads ?? []), ...(selectors?.blockedReads ?? [])],
+      expression: rhs, scope: scopeAtOffset(scopes, assignmentIndex), sourceOffset: assignmentIndex,
     });
   }
   return result;

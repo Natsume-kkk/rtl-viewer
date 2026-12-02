@@ -21,6 +21,7 @@ export interface StatsTopologyNode {
   kind: NodeKind;
   file?: string;
   line?: number;
+  bindingFiles?: string[];
   children: StatsTopologyNode[];
 }
 
@@ -36,6 +37,7 @@ export interface StatsView {
   scope: "top" | "project";
   topName?: string;
   topology?: StatsTopologyNode[];
+  limitedFiles?: ReadonlySet<string>;
 }
 
 type SortKey = "file" | "physical" | "code" | "comments" | "instances" | "issues";
@@ -163,7 +165,8 @@ export class StatsPanel {
   private renderStatus(view: StatsView): void {
     this.status.textContent = "";
     const builtin = document.createElement("span");
-    builtin.textContent = view.done < view.total ? `内置分析：进行中 ${view.done}/${view.total}` : view.diagnostics.some(item => item.ruleId === "ANALYSIS-FAILED") ? "内置分析：部分文件失败" : "内置分析：已更新到当前源码";
+    const limited = view.limitedFiles && view.files.some(file => view.limitedFiles!.has(filePathKey(file)));
+    builtin.textContent = view.done < view.total ? `内置分析：进行中 ${view.done}/${view.total}` : view.diagnostics.some(item => item.ruleId === "ANALYSIS-FAILED") ? "内置分析：部分文件失败" : limited ? "内置分析：部分文件受限" : "内置分析：已更新到当前源码";
     const external = document.createElement("span");
     const externalStatus = view.running ? "检查中" : view.external?.cancelled ? "已取消，结果可能不完整"
       : view.external?.backends.some(backend => backend.status === "failed" || backend.status === "timed_out") ? `检查未完成 · 已检查 ${view.external.checkedFiles} 个文件`
@@ -199,7 +202,7 @@ export class StatsPanel {
     const tree = document.createElement("div");
     tree.className = "stats-topology";
     tree.append(topologyHeader(), topologyTotal(view));
-    for (const node of view.topology ?? []) tree.append(this.topologyNode(node, 0, this.topologyFacts, this.topologyIssueCounts, this.topologyFailedFiles));
+    for (const node of view.topology ?? []) tree.append(this.topologyNode(node, 0));
     this.table.append(tree);
   }
 
@@ -207,29 +210,38 @@ export class StatsPanel {
     for (const { node, element } of this.topologyNodes.values()) {
       const row = element.querySelector<HTMLElement>(":scope > .stats-topology-row");
       if (!row) continue;
-      const fact = node.kind === "module" && node.file ? this.topologyFacts.get(filePathKey(node.file)) : undefined;
-      const failed = node.kind === "module" && !!node.file && !fact && this.topologyFailedFiles.has(filePathKey(node.file));
-      const pending = node.kind === "module" && !!node.file && !fact && !failed;
-      const metrics = row.querySelectorAll<HTMLElement>(".stats-topology-metric");
-      if (metrics[0]) metrics[0].textContent = String(fact?.statistics.physicalLines ?? "—");
-      if (metrics[1]) metrics[1].textContent = String(fact?.statistics.codeLines ?? "—");
-      if (metrics[2]) metrics[2].textContent = fact ? `${Math.round(fact.statistics.commentRatio * 100)}%` : "—";
-      if (metrics[3]) metrics[3].textContent = String(fact?.instanceCount ?? "—");
-      const issues = node.file ? this.topologyIssueCounts.get(filePathKey(node.file)) ?? 0 : 0;
-      const issueButton = row.querySelector<HTMLButtonElement>(".stats-topology-issues");
-      if (!issueButton) continue;
-      issueButton.textContent = node.kind === "ip" ? "IP" : node.kind === "primitive" ? "原语" : node.kind === "unresolved" ? "未解析" : failed ? "分析失败" : pending ? "待分析" : String(issues);
-      issueButton.title = node.kind === "ip" ? "IP 黑盒，不纳入内置代码统计与规则分析" : node.kind === "primitive" ? "厂商原语，不纳入内置代码统计与规则分析" : node.kind === "unresolved" ? "未找到模块定义，无法进行内置代码分析" : failed ? "内置分析失败，查看此文件诊断" : pending ? "内置分析尚未完成" : "查看此文件诊断";
-      issueButton.disabled = !(node.kind === "module" && node.file && !pending);
-      issueButton.onclick = node.kind === "module" && node.file && !pending ? event => {
-        event.preventDefault();
-        event.stopPropagation();
-        this.callbacks.onOpenProblems({ file: node.file! });
-      } : null;
+      this.updateTopologyRow(node, row);
     }
   }
 
-  private topologyNode(node: StatsTopologyNode, depth: number, facts: Map<string, FileFacts>, issueCounts: Map<string, number>, failedFiles: Set<string>): HTMLElement {
+  private updateTopologyRow(node: StatsTopologyNode, row: HTMLElement): void {
+    const files = node.kind === "module" && node.file ? node.bindingFiles ?? [node.file] : [];
+    const facts = files.flatMap(file => this.topologyFacts.get(filePathKey(file)) ?? []);
+    const failed = files.find(file => this.topologyFailedFiles.has(filePathKey(file)));
+    const limited = files.find(file => this.currentView?.limitedFiles?.has(filePathKey(file)));
+    const pending = facts.length < files.length && !failed && !limited;
+    const {codeLines, commentPercent} = lineTotals(facts);
+    const values = [facts.reduce((sum, item) => sum + item.statistics.physicalLines, 0), codeLines,
+      commentPercent + "%", facts.reduce((sum, item) => sum + item.instanceCount, 0)];
+    row.querySelectorAll<HTMLElement>(".stats-topology-metric").forEach((cell, i) => {
+      cell.textContent = facts.length ? String(values[i]) : "—";
+    });
+    const issues = files.reduce((sum, file) => sum + (this.topologyIssueCounts.get(filePathKey(file)) ?? 0), 0);
+    const button = row.querySelector<HTMLButtonElement>(".stats-topology-issues")!;
+    const special = {ip:"IP", primitive:"原语", unresolved:"未解析", module:""}[node.kind];
+    button.textContent = special || (failed ? "分析失败" : limited ? "分析受限" : pending ? "待分析" : String(issues));
+    button.title = special ? {ip:"IP 黑盒，不纳入内置代码统计与规则分析", primitive:"厂商原语，不纳入内置代码统计与规则分析", unresolved:"未找到模块定义，无法进行内置代码分析", module:""}[node.kind]
+      : failed ? "内置分析失败，查看此文件诊断" : limited ? "分析受限，查看原因" : pending ? "内置分析尚未完成" : "查看此文件诊断";
+    button.disabled = !!special || !files.length || pending;
+    const issueFiles = files.filter(file => this.topologyIssueCounts.has(filePathKey(file)));
+    button.onclick = button.disabled ? null : event => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.callbacks.onOpenProblems({file: failed ?? limited ?? (issueFiles.length > 1 ? undefined : issueFiles[0] ?? node.file)});
+    };
+  }
+
+  private topologyNode(node: StatsTopologyNode, depth: number): HTMLElement {
     const hasChildren = node.children.length > 0;
     const container = hasChildren ? document.createElement("details") : document.createElement("div");
     container.className = "stats-topology-node";
@@ -245,22 +257,11 @@ export class StatsPanel {
     label.textContent = depth === 0 ? node.moduleName : `${node.label} : ${node.moduleName}`;
     label.title = node.file ?? node.moduleName;
     row.append(label);
-    const fact = node.kind === "module" && node.file ? facts.get(filePathKey(node.file)) : undefined;
-    const failed = node.kind === "module" && !!node.file && !fact && failedFiles.has(filePathKey(node.file));
-    const pending = node.kind === "module" && !!node.file && !fact && !failed;
-    row.append(metric(fact?.statistics.physicalLines ?? "—"), metric(fact?.statistics.codeLines ?? "—"), metric(fact ? `${Math.round(fact.statistics.commentRatio * 100)}%` : "—"), metric(fact?.instanceCount ?? "—"));
-    const issues = node.file ? issueCounts.get(filePathKey(node.file)) ?? 0 : 0;
+    row.append(metric("—"), metric("—"), metric("—"), metric("—"));
     const issueButton = document.createElement("button");
     issueButton.className = "stats-topology-issues";
-    issueButton.textContent = node.kind === "ip" ? "IP" : node.kind === "primitive" ? "原语" : node.kind === "unresolved" ? "未解析" : failed ? "分析失败" : pending ? "待分析" : String(issues);
-    issueButton.title = node.kind === "ip" ? "IP 黑盒，不纳入内置代码统计与规则分析" : node.kind === "primitive" ? "厂商原语，不纳入内置代码统计与规则分析" : node.kind === "unresolved" ? "未找到模块定义，无法进行内置代码分析" : failed ? "内置分析失败，查看此文件诊断" : pending ? "内置分析尚未完成" : "查看此文件诊断";
-    if (node.kind === "module" && node.file && !pending) issueButton.onclick = event => {
-      event.preventDefault();
-      event.stopPropagation();
-      this.callbacks.onOpenProblems({ file: node.file });
-    };
-    else issueButton.disabled = true;
     row.append(issueButton);
+    this.updateTopologyRow(node, row);
     if (node.file) {
       const open = document.createElement("button");
       open.className = "icon-button stats-open-file";
@@ -285,7 +286,7 @@ export class StatsPanel {
       const populate = () => {
         if (container.dataset.populated) return;
         container.dataset.populated = "true";
-        for (const child of node.children) container.append(this.topologyNode(child, depth + 1, this.topologyFacts, this.topologyIssueCounts, this.topologyFailedFiles));
+        for (const child of node.children) container.append(this.topologyNode(child, depth + 1));
       };
       container.open = this.expanded.has(node.key) || depth === 0 && !this.collapsed.has(node.key);
       if (container.open) populate();
@@ -372,10 +373,11 @@ export class StatsPanel {
       if (!row.item) {
         for (let index = 0; index < COLUMNS.length - 2; index++) line.append(textCell("—"));
         const issues = document.createElement("td");
-        if (failedFiles.has(filePathKey(row.file))) {
+        const limited = view.limitedFiles?.has(filePathKey(row.file));
+        if (limited || failedFiles.has(filePathKey(row.file))) {
           const button = document.createElement("button");
-          button.textContent = "分析失败";
-          button.title = "内置分析失败，查看此文件诊断";
+          button.textContent = limited ? "分析受限" : "分析失败";
+          button.title = limited ? "分析受限，查看原因" : "内置分析失败，查看此文件诊断";
           button.onclick = () => this.callbacks.onOpenProblems({ file: row.file });
           issues.append(button);
         } else issues.textContent = "待分析";

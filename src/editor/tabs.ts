@@ -211,7 +211,7 @@ export class TabManager {
     const model = tab.model;
     const version = model.getVersionId();
     const revision = TabManager.saveRevisions.get(model);
-    if (tab.dirty && !(await appConfirm("当前修改未保存，重新加载将丢弃修改，继续？"))) return false;
+    if (tab.dirty && !(await appConfirm("当前文件有未保存的修改。", "放弃修改并重新加载", 1))) return false;
     const views = [...TabManager.managers].filter(manager => manager.editor.getModel() === model)
       .map(manager => ({ manager, state: manager.editor.saveViewState() }));
     try {
@@ -241,14 +241,13 @@ export class TabManager {
   /** 以指定编码重新读取当前文件并替换内容。 */
   async reopenWithEncoding(encoding: string): Promise<void> {
     const tab = this.active;
-    if (!tab) return;
+    if (!tab?.path) return;
     const model = tab.model;
     const version = model.getVersionId();
     const revision = TabManager.saveRevisions.get(model);
-    if (tab.dirty && !(await appConfirm("当前修改未保存，重新打开将丢弃修改，继续？"))) {
+    if (tab.dirty && !(await appConfirm("当前文件有未保存的修改。要以所选编码重新打开吗？", "放弃修改并重新加载", 1))) {
       return;
     }
-    if (!tab.path) return; // 未命名文件无盘可读
     try {
       const { content, mtime } = await readFile(tab.path, encoding);
       if (!this.tabs.includes(tab) || tab.model !== model || model.isDisposed()) return;
@@ -543,7 +542,8 @@ export class TabManager {
       } else if (current !== tab.mtime) {
         const choice = await choiceDialog(
           `「${tab.title}」在磁盘上已被外部修改。`,
-          ["覆盖保存", "放弃修改重新加载", "取消"],
+          ["覆盖保存", "放弃修改并重新加载", "取消"],
+          2,
         );
         if (choice === 1) {
           try {

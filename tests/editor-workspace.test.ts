@@ -148,7 +148,7 @@ async function setup() {
   const editors = [makeEditor(), makeEditor()] as const;
   const ctx = {
     cachedFile: vi.fn((path: string) => path.includes("slow") ? undefined : ({ content: "module top;\nwire a;\nwire b;\nendmodule", encoding: "utf8", mtime: 10 })),
-    onFileChanged: vi.fn(), onActiveChange: vi.fn(), onContentChange: vi.fn(), onCursorChange: vi.fn(), hint: vi.fn(),
+    restoreEditor: vi.fn(), onFileChanged: vi.fn(), onActiveChange: vi.fn(), onContentChange: vi.fn(), onCursorChange: vi.fn(), hint: vi.fn(),
     projectFolder: vi.fn(() => "D:/p"), openFolder: vi.fn(), openSourceFile: vi.fn(), openSearch: vi.fn(), newFile: vi.fn(),
   };
   const workspace = createEditorWorkspace(editors as unknown as Parameters<typeof createEditorWorkspace>[0], ctx);
@@ -293,6 +293,21 @@ describe("编辑工作区", () => {
     expect(w.groups[1].tabs.activeTab?.path).toBe("D:/p/c.v");
     w.resetHistory();
     expect([...document.querySelectorAll<HTMLButtonElement>(".nav-btn")].every(button => button.disabled)).toBe(true);
+  });
+
+  it("同文件导航、大纲和有效历史恢复编辑区，无目标时保留布局", async () => {
+    const { workspace: w, editors, ctx } = await setup();
+    w.jumpToLine(2); w.navBack();
+    expect(ctx.restoreEditor).not.toHaveBeenCalled();
+    await w.openFile("D:/p/a.v", 1);
+    ctx.restoreEditor.mockClear();
+    await w.navigateTo("D:/p/a.v", 2);
+    w.jumpToLine(3);
+    w.navBack();
+    await vi.waitFor(() => expect(editors[0].getPosition().lineNumber).toBe(2));
+    w.navForward();
+    await vi.waitFor(() => expect(editors[0].getPosition().lineNumber).toBe(3));
+    expect(ctx.restoreEditor).toHaveBeenCalledTimes(4);
   });
 
   it("分屏共用缓冲区，隐藏和恢复保留修改、光标、标签与宽度", async () => {

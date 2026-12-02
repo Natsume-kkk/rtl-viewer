@@ -1595,7 +1595,7 @@ button.status-item { border: 0; background: transparent; color: inherit; font: i
 .flow-head { height: 42px; padding: 0 16px; gap: 12px; letter-spacing: normal; text-transform: none; font-weight: 500; }
 .flow-head .text-button { margin: 0; padding: 3px 0; font-size: var(--fs-caption); white-space: nowrap; }
 .flow-head .text-button:disabled { color: var(--fg-faint); cursor: default; text-decoration: none; }
-.bottom-panel-header .flow-head { height: 40px; padding: 0; gap: 8px; border: 0; }
+.bottom-panel-header .flow-head { height: 40px; padding: 0; gap: 8px; border: 0; justify-content: flex-end; }
 .bottom-panel-header .flow-title { display: none; }
 .flow-identity { display: flex; flex: 1; min-width: 0; margin-right: auto; color: var(--accent); font: var(--fs-body) var(--font-mono); }
 .flow-path { display: inline; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

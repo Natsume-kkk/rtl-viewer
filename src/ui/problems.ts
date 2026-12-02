@@ -71,6 +71,8 @@ export class ProblemPanel {
   private readonly scopeFilter: HTMLSelectElement;
   private readonly configureButton: HTMLButtonElement;
   private readonly focusButton: HTMLButtonElement;
+  private readonly filterCount = document.createTextNode("");
+  private readonly filterObserver?: ResizeObserver;
   private readonly groups = new Map<string, ProblemGroupElement>();
   private readonly groupDiagnostics = new Map<string, Diagnostic[]>();
   private labels = new Map<string, string>();
@@ -114,6 +116,7 @@ export class ProblemPanel {
     const filterToggle = button("筛选", () => setFiltersVisible(filters.hidden), "filter");
     filterToggle.className = "btn btn-ghost";
     filterToggle.setAttribute("aria-controls", filters.id);
+    filterToggle.append(this.filterCount);
     this.focusButton = button("仅看错误和警告", () => {
       const focused = this.severities.size !== SEVERITIES.length;
       this.severities.clear();
@@ -178,6 +181,7 @@ export class ProblemPanel {
     filters.append(this.fileFilter, this.queryFilter, clear);
 
     const setFiltersVisible = (visible: boolean) => {
+      if (!visible && filters.contains(document.activeElement)) filterToggle.focus();
       filters.hidden = !visible;
       filterToggle.setAttribute("aria-expanded", String(visible));
     };
@@ -194,8 +198,23 @@ export class ProblemPanel {
     this.progressBar.hidden = true;
     this.progressBar.setAttribute("aria-label", "后台检查进度");
     root.append(bar, this.progressBar, filters, this.summary, this.backends, this.list);
-    if (window.matchMedia?.("(max-width: 1100px)").matches) setFiltersVisible(false);
+    if (typeof ResizeObserver !== "undefined") {
+      let compact: boolean | undefined;
+      this.filterObserver = new ResizeObserver(([entry]) => {
+        const width = entry.contentRect.width;
+        if (width === 0 || compact === (width <= 820)) return;
+        compact = width <= 820;
+        setFiltersVisible(!compact);
+      });
+      this.filterObserver.observe(root);
+    }
     this.renderResults();
+  }
+
+  dispose(): void {
+    this.filterObserver?.disconnect();
+    window.clearTimeout(this.filterTimer);
+    for (const group of this.groups.values()) group.dispose();
   }
 
   start(): void {
@@ -381,6 +400,9 @@ export class ProblemPanel {
     this.filterTimer = undefined;
     if (this.root.hidden) { this.callbacks.onIndicator?.(this.indicator); return; }
     this.renderFileOptions();
+    const categories = [this.severities.size < SEVERITIES.length, this.sources.size < SOURCES.length, this.file !== "all", !!this.query];
+    const count = categories.filter(Boolean).length;
+    this.filterCount.data = count ? `（${count}）` : "";
     this.renderSummary();
     this.backends.textContent = "";
     const builtinStatus = document.createElement("span");

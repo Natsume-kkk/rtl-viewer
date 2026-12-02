@@ -22,6 +22,7 @@ interface WorkspaceContext {
   onActiveChange(group: EditorGroup): void;
   onContentChange(active: boolean): void;
   onCursorChange(line: number): void;
+  restoreEditor(): void;
   hint(message: string): void;
   projectFolder(): string;
   openFolder(): void;
@@ -292,6 +293,7 @@ export function createEditorWorkspace(editors: readonly [EditorGroup["editor"], 
 
   async function openFile(file: string, line?: number, targetIdx?: number, column = 1, length = 0): Promise<void> {
     const idx = targetIdx ?? activeGroupIdx;
+    ctx.restoreEditor();
     if (document.getElementById(`group-${idx + 1}`)!.hidden) ensureSplit();
     const g = groups[idx];
     const cached = ctx.cachedFile(file);
@@ -336,6 +338,8 @@ export function createEditorWorkspace(editors: readonly [EditorGroup["editor"], 
   }
 
   function jumpToLine(line: number): void {
+    if (!activeGroup().tabs.activeTab) return;
+    ctx.restoreEditor();
     const cur = currentPos();
     if (cur) histories[activeGroupIdx].push(cur);
     const ed = activeGroup().editor;

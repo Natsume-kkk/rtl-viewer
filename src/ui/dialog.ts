@@ -101,8 +101,8 @@ export function choiceDialog(message: string, options: string[], defaultIndex = 
 }
 
 /** 应用内确认框：确定=true，取消/Esc/遮罩=false。 */
-export function appConfirm(message: string): Promise<boolean> {
-  return choiceDialog(message, ["确定", "取消"]).then((i) => i === 0);
+export function appConfirm(message: string, confirmLabel = "确定", defaultIndex: 0 | 1 = 0): Promise<boolean> {
+  return choiceDialog(message, [confirmLabel, "取消"], defaultIndex).then((i) => i === 0);
 }
 
 /** 应用内单键提示框（错误信息等），确定/Esc/遮罩均关闭。 */

@@ -616,7 +616,7 @@ describe("TabManager", () => {
     editors.forEach((ed, i) => ed.saveViewState.mockReturnValue(states[i]));
     mocks.readFile.mockResolvedValue({ content: "disk", encoding: "gbk", mtime: 300 });
     await expect(managers[0].reload()).resolves.toBe(true);
-    expect(mocks.appConfirm).toHaveBeenCalledTimes(1);
+    expect(mocks.appConfirm).toHaveBeenCalledWith(expect.any(String), "放弃修改并重新加载", 1);
     expect(mocks.readFile).toHaveBeenCalledWith("D:/p/shared.v", "gbk");
     for (const tm of managers) {
       expect(tm.activeTab!.model.getValue()).toBe("disk"); expect(tm.activeTab!.dirty).toBe(false);
@@ -694,6 +694,18 @@ describe("TabManager", () => {
     expect(mocks.readFile).toHaveBeenCalledWith("D:/p/a.v", "gbk");
     expect(tab.model.getValue()).toBe("gbk content"); expect(tab.dirty).toBe(false);
     expect(tab.encoding).toBe("gbk"); expect(tab.mtime).toBe(300);
+  });
+
+  it("按编码重开时默认取消，保留脏缓冲区和当前编码", async () => {
+    const { make, mocks } = await setup(); const tm = make();
+    tm.openContent("D:/p/a.v", "old", "utf8", 100);
+    const tab = tm.activeTab!;
+    tab.model.setValue("mine");
+    mocks.appConfirm.mockResolvedValue(false);
+    await tm.reopenWithEncoding("gbk");
+    expect(mocks.appConfirm).toHaveBeenCalledWith(expect.any(String), "放弃修改并重新加载", 1);
+    expect(mocks.readFile).not.toHaveBeenCalled();
+    expect([tab.model.getValue(), tab.encoding, tab.dirty]).toEqual(["mine", "utf8", true]);
   });
 
   it("按编码重新打开读盘期间继续编辑时停止，不覆盖新修改", async () => {
@@ -961,6 +973,7 @@ describe("TabManager", () => {
       mocks.fileStates.mockResolvedValue([300]);
       mocks.choiceDialog.mockResolvedValue(choice);
       await expect(tm.save()).resolves.toBe(false);
+      expect(mocks.choiceDialog).toHaveBeenCalledWith(expect.any(String), ["覆盖保存", "放弃修改并重新加载", "取消"], 2);
       expect(mocks.writeFile).not.toHaveBeenCalled();
       expect(tab.dirty).toBe(true);
     }

@@ -235,5 +235,5 @@ it("注释中的同名文本不会触发信号分析", async () => {
   await controller.analyze();
   expect(panel.logicResult).not.toHaveBeenCalled();
   expect(panel.result).not.toHaveBeenCalled();
-  expect(panel.hint).toHaveBeenCalledWith("在源码信号上右键，选择“追踪此信号”。");
+  expect(panel.hint).toHaveBeenCalledWith(undefined);
 });

@@ -2,6 +2,66 @@
 import { it, expect, vi } from "vitest";
 import { SearchPanel } from "../src/ui/search";
 
+it("输入框与命中行只接管普通方向键，结果区 Esc 收起，新查询立即清除旧结果提示", async () => {
+  const root = document.createElement("section");
+  document.body.append(root);
+  const onClose = vi.fn();
+  const panel = new SearchPanel(root, { onClose, onOpen: vi.fn(), displayPath: path => path,
+    onSearch: () => [{ file: "top.v", matches: [{ line: 1, column: 1, length: 1, text: "a" }] }] });
+  const input = root.querySelector("input")!;
+  const press = (key: string, options: KeyboardEventInit = {}) =>
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options }));
+  try {
+    panel.searchAll("a");
+    await vi.waitFor(() => expect(root.querySelector(".search-match")).not.toBeNull());
+    const row = root.querySelector<HTMLButtonElement>(".search-match")!;
+    for (const options of [{shiftKey:true}, {ctrlKey:true}, {metaKey:true}, {altKey:true}, {isComposing:true}, {keyCode:229}]) {
+      input.focus();
+      expect(press("ArrowDown", options)).toBe(true);
+      expect(document.activeElement).toBe(input);
+      row.focus();
+      expect(press("ArrowUp", options)).toBe(true);
+      expect(document.activeElement).toBe(row);
+      press("Escape", options);
+    }
+    expect(onClose).not.toHaveBeenCalled();
+    press("Escape");
+    expect(onClose).toHaveBeenCalledOnce();
+    panel.markStale();
+    const stale = root.querySelector<HTMLElement>(".result-stale")!;
+    expect(stale.hidden).toBe(false);
+    input.value = "b";
+    input.dispatchEvent(new Event("input"));
+    expect(stale.hidden).toBe(true);
+  } finally { panel.cancel(); root.remove(); }
+});
+
+it("方向键跨分页和文件移动焦点，首条向上返回输入，输入法和待搜状态保留焦点", async () => {
+  const root = document.createElement("section");
+  document.body.append(root);
+  const onOpen = vi.fn();
+  const matches = Array.from({length:101}, (_, i) => ({line:i+1, column:1, length:1, text:"x"}));
+  const panel = new SearchPanel(root, {onSearch: () => [{file:"a.v", matches}, {file:"b.v", matches:matches.slice(0,1)}], onOpen, displayPath: file => file});
+  const input = root.querySelector("input")!;
+  const press = (key: string, isComposing = false) => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", {key, isComposing, bubbles:true, cancelable:true}));
+  try {
+    panel.searchAll("x");
+    press("ArrowDown"); expect(document.activeElement).toBe(input);
+    await vi.waitFor(() => expect(root.querySelector(".search-match")).not.toBeNull());
+    press("ArrowDown", true); expect(document.activeElement).toBe(input);
+    press("ArrowDown"); expect(document.activeElement).toBe(root.querySelector(".search-match"));
+    press("ArrowUp"); expect(document.activeElement).toBe(input);
+    root.querySelectorAll<HTMLButtonElement>(".search-match")[99].focus();
+    press("ArrowDown"); expect(document.activeElement?.textContent).toBe("101x");
+    press("ArrowDown"); expect(document.activeElement?.parentElement?.textContent).toContain("b.v");
+    expect(onOpen).not.toHaveBeenCalled();
+    (document.activeElement as HTMLButtonElement).click();
+    expect(onOpen).toHaveBeenCalledWith("b.v",1,1,1);
+    input.focus(); input.dispatchEvent(new Event("input"));
+    press("ArrowDown"); expect(document.activeElement).toBe(input);
+  } finally { panel.cancel(); root.remove(); }
+});
+
 it("收起与 Escape 不清除查询结果，搜索命中可键盘聚焦并跳转", async () => {
   const root = document.createElement("section"), onClose = vi.fn(), onOpen = vi.fn();
   const panel = new SearchPanel(root, { onClose, onOpen, displayPath: file => file, onSearch: () => [{ file: "top.v", matches: [{ line: 3, text: "wire clk;", column: 6, length: 3 }] }] });

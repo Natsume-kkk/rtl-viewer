@@ -5,8 +5,15 @@ import { SignalProject, traceSignal, type TraceNode } from "../src/analysis/sign
 const leaf=(label:string,line:number,reason?:string):TraceNode=>({label,file:"t.v",line,reason,children:[]});
 const setup=()=>{const root=document.createElement("aside");document.body.append(root);const navigate=vi.fn();const panel=new SignalFlowPanel(root,{close:vi.fn(),context:vi.fn(),navigate});return{root,panel,navigate};};
 const card=(root:HTMLElement,name:string)=>[...root.querySelectorAll<HTMLElement>(".port-card")].find(c=>c.dataset.signal===name)!;
-it("空面板提示右键追踪，不要求移动光标",()=>{
- const{root}=setup();const hint=root.querySelector<HTMLElement>(".flow-following")!;expect(hint.hidden).toBe(false);expect(hint.textContent).toContain("追踪此信号");expect(root.querySelector(".flow-selected")).toBeNull();root.remove();
+it("空面板提示右键和 F1，首次追踪才显示结果操作，清空后再次隐藏",()=>{
+ const {root,panel}=setup();
+ const hint=root.querySelector<HTMLElement>(".flow-following")!;
+ const controls=[...root.querySelectorAll<HTMLElement>(".flow-head .text-button, .flow-identity")];
+ expect(hint.hidden).toBe(false);expect(hint.textContent).toContain("追踪此信号");expect(hint.textContent).toContain("F1");
+ expect(controls).toHaveLength(3);expect(controls.every(control=>control.hidden)).toBe(true);
+ const trace={label:"top.x",children:[leaf("top.y",1)]};
+ panel.result("x",trace,trace,"");expect(controls.every(control=>!control.hidden)).toBe(true);
+ panel.message("");expect(controls.every(control=>control.hidden)).toBe(true);root.remove();
 });
 it("当前信号明确标记，赋值按方向命名且只突出完整标识符",()=>{
  const{root,panel}=setup();panel.result("dq",{label:"top.dq",children:[{...leaf("dq ← dq_en ? dq_out : 1'bz",4,"赋值位置"),statement:"assign dq = dq_en ? dq_out : 1'bz;"}]},{label:"top.dq",children:[{...leaf("sample ← dq",5,"赋值位置"),statement:"assign sample = dq;"}]},"");

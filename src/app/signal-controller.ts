@@ -75,7 +75,7 @@ export function createSignalController(root: HTMLElement, ctx: SignalControllerC
       }
     }
     if ((!previous && (!model || !position)) || !word || !IDENT_RE.test(word)) {
-      flowPanel.hint(flowSelection ? "光标未落在信号上，保留当前链路。" : "在源码信号上右键，选择“追踪此信号”。");
+      flowPanel.hint(flowSelection ? "光标未落在信号上，保留当前链路。" : undefined);
       return;
     }
     const requestedFile = previous?.file ?? pathFromUri(model!.uri);
@@ -117,7 +117,7 @@ export function createSignalController(root: HTMLElement, ctx: SignalControllerC
     const architecture = ownerPart?.units?.find(unit => unit.start <= offset && offset < unit.end)?.architecture;
     const bindingKey = ownerPart && project.index.keyOf(ownerPart);
     const mod = project.module(owner, bindingKey, architecture);
-    if (!mod) { flowPanel.hint("在源码信号上右键，选择“追踪此信号”。"); return; }
+    if (!mod) { flowPanel.hint(); return; }
     if(!previous){
       const entry=sourceEntry(file,flowProject.sources.get(file)??"");
       const object=lookupSourceObject(flowProject.sources,mod,word,{file,offset:entry.lineOffset(line)+column-1});
@@ -129,7 +129,7 @@ export function createSignalController(root: HTMLElement, ctx: SignalControllerC
     }
     const {name:identity,scope} = project.signalIdentity(owner, word, { file, line, column });
     if (!previous && (word === owner || mod?.instances.some(inst => inst.inst === word || inst.module === word))) {
-      flowPanel.hint("在源码信号上右键，选择“追踪此信号”。"); return;
+      flowPanel.hint(); return;
     }
     const preferredPath = previous ? flowContextPath : ctx.instancePath();
     const sameSignal = model?.getLanguageId() === "vhdl" ? word.toLowerCase() === flowSelection?.signal.toLowerCase() : word === flowSelection?.signal;
@@ -212,7 +212,7 @@ export function createSignalController(root: HTMLElement, ctx: SignalControllerC
     flowPanel.clearStale();
     flowPanel.setContexts([], 0);
     flowPanel.message("");
-    flowPanel.hint("在源码信号上右键，选择“追踪此信号”。");
+    flowPanel.hint();
   }
 
   return { analyze: () => analyzeCurrentSignal(), invalidate, reset };

@@ -2,6 +2,10 @@ import type { FileMatches, SearchOptions } from "../model/search";
 import { countMatches, type MatchHit } from "../model/search";
 import { setIcon } from "./icons";
 
+function hasModifier(event: KeyboardEvent): boolean {
+  return event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+}
+
 export interface SearchPanelCallbacks {
   /** 查询变化（已去抖）；options 为 Aa/整词/正则开关状态 */
   onSearch(query: string, options: SearchOptions): FileMatches[] | Promise<FileMatches[]>;
@@ -65,15 +69,45 @@ export class SearchPanel {
 
     this.input.addEventListener("input", () => {
       this.cancel();
+      this.stale.hidden = true;
+      this.resultsEl.replaceChildren();
+      this.countEl.textContent = "";
       this.debounceTimer = window.setTimeout(() => this.run(), 250);
     });
     this.input.addEventListener("keydown", (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === "Enter") {
         window.clearTimeout(this.debounceTimer);
         this.run();
       } else if (e.key === "Escape") {
         this.callbacks.onClose?.();
+      } else if (e.key === "ArrowDown" && !hasModifier(e)) {
+        const first = this.resultsEl.querySelector<HTMLButtonElement>(".search-match");
+        if (first) {
+          e.preventDefault();
+          first.focus();
+        }
       }
+    });
+    this.resultsEl.addEventListener("keydown", event => {
+      if (event.isComposing || event.keyCode === 229 || hasModifier(event)) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        this.callbacks.onClose?.();
+        return;
+      }
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+      const row = event.target;
+      if (!(row instanceof HTMLButtonElement) || !row.classList.contains("search-match")) return;
+      event.preventDefault();
+      const down = event.key === "ArrowDown";
+      if (down && row.nextElementSibling?.classList.contains("search-load-more")) {
+        (row.nextElementSibling as HTMLButtonElement).click();
+      }
+      const rows = [...this.resultsEl.querySelectorAll<HTMLButtonElement>(".search-match")];
+      const next = rows.indexOf(row) + (down ? 1 : -1);
+      if (next < 0) this.input.focus();
+      else rows[next]?.focus();
     });
   }
 

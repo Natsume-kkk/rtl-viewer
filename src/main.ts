@@ -248,9 +248,11 @@ const tree = new HierarchyTree(treeRootEl, {
 const outline = new OutlineView(outlineRootEl, {
   onJump: line => workspace.jumpToLine(line),
   onOpenSymbols: () => {
-    const ed = activeGroup().editor;
-    ed.focus();
-    ed.trigger("rtl.outline", "editor.action.quickOutline", null);
+    const group = activeGroup();
+    if (!group.tabs.activeTab) return;
+    bottomPanels.restoreEditor();
+    group.editor.focus();
+    group.editor.trigger("rtl.outline", "editor.action.quickOutline", null);
   },
 });
 
@@ -295,7 +297,7 @@ const searchPanel = new SearchPanel(searchRootEl, {
   onFocus: () => setSearchVisible(true, false),
   onSearch: (query, options) => projectSearch.search([...state.contents].map(([path, cached]) => [path, { content: fileContent(path) ?? cached.content }]), query, options),
   onCancel: projectSearch.cancel,
-  onOpen: (file, line, column, length) => { bottomPanels.restoreEditor(); void navigateTo(file, line, column, length); },
+  onOpen: (file, line, column, length) => void navigateTo(file, line, column, length),
   displayPath,
 });
 
@@ -329,7 +331,7 @@ const problemPanel = new ProblemPanel(document.getElementById("problem-root")!, 
   onCancel: cancelRunningSyntaxCheck,
   onScopeChange: setAnalysisScope,
   onExport: format => void exportSyntaxReport(format),
-  onOpen: diagnostic => { bottomPanels.restoreEditor(); void navigateTo(diagnostic.file, diagnostic.line, diagnostic.column); },
+  onOpen: diagnostic => void navigateTo(diagnostic.file, diagnostic.line, diagnostic.column),
   onClose: () => { setProblemsVisible(false); activeGroup().editor.focus(); },
   onIndicator: updateProblemIndicator,
 });
@@ -627,7 +629,7 @@ let scanIssues: ScanIssue[] = [];
 let activeTopology: import("./model/hierarchy").TreeNode[] = [];
 const statsPanel = new StatsPanel(document.getElementById("stats-root")!, {
   displayPath,
-  onOpenFile: (file, line) => { bottomPanels.restoreEditor(); void navigateTo(file, line); },
+  onOpenFile: (file, line) => void navigateTo(file, line),
   onOpenProblems: filter => {
     problemPanel.setDisplayFilter(filter);
     setProblemsVisible(true);
@@ -763,7 +765,7 @@ const signalController = createSignalController(document.getElementById("signal-
   fileContent,
   isOpen: file => groups.some(group => !!group.tabs.findTab(file)),
   close: () => { setSignalFlowVisible(false); document.getElementById("flow-action")!.focus(); },
-  navigate: (file, line) => { bottomPanels.restoreEditor(); return navigateTo(file, line); },
+  navigate: (file, line) => navigateTo(file, line),
   hint: message => statusbar.hint(message),
 });
 bottomPanels.attachFlowHeader(document.querySelector<HTMLElement>("#signal-flow .flow-head")!);
@@ -780,6 +782,7 @@ function toggleSignalFlow(): void {
 
 /** 「查看例化处」结果面板：多处例化时列出父模块与位置，点击跳转。 */
 function showInstancePanel(name: string, sites: InstanceSite[]): void {
+  bottomPanels.restoreEditor();
   document.getElementById("ref-panel")?.remove();
   const panel = document.createElement("div");
   panel.id = "ref-panel";
@@ -887,6 +890,7 @@ function registerEditorActions(): void {
 // ---------- 编辑组（两个视图，同文件共享 model） ----------
 
 const workspace = createEditorWorkspace([editor, editor2], {
+  restoreEditor: () => bottomPanels.restoreEditor(),
   cachedFile: file => state.contents.get(indexedFilePath(state.contents, file)),
   onFileDiscarded: path => {
     const file = indexedFilePath(state.contents, path);
@@ -1053,7 +1057,7 @@ function scheduleFactsRefresh(): void {
   if (!running) refreshFactsViews();
 }
 registerEditorActions();
-window.addEventListener("pagehide", () => workspace.dispose(), { once: true });
+window.addEventListener("pagehide", () => { workspace.dispose(); problemPanel.dispose(); }, { once: true });
 
 // Tauri 宿主负责标题栏拖动与双击最大化；纯浏览器预览不显示不可用的窗口按钮。
 if (!new URLSearchParams(location.search).has("e2e") && (await import("@tauri-apps/api/core")).isTauri()) {
@@ -1373,7 +1377,7 @@ async function openSourceFile(): Promise<void> {
   const idx = workspace.activeIndex;
   try {
     const file = await openFileDialog(activeGroup().tabs.activeTab?.path || state.folder || undefined);
-    if (file) { bottomPanels.restoreEditor(); await openProjectFile(file, undefined, idx); }
+    if (file) await openProjectFile(file, undefined, idx);
   } catch (error) {
     statusbar.error(`打开文件失败：${String(error)}`);
   }

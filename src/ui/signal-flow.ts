@@ -18,6 +18,7 @@ export class SignalFlowPanel {
   private stale: HTMLButtonElement;
   private following: HTMLElement;
   private expand: HTMLButtonElement;
+  private collapse: HTMLButtonElement;
   private more: HTMLButtonElement;
   constructor(root: HTMLElement, actions: { close(): void; refresh?(): void; context(index: number): void; navigate(file: string, line: number): void }) {
     const head = document.createElement("div"); head.className = "panel-head flow-head";
@@ -28,7 +29,7 @@ export class SignalFlowPanel {
     const all = document.createElement("button"); all.className="text-button"; all.textContent="全部展开";
     all.onclick=()=>{ if(this.logic)this.logic.expandLayer();else this.ports?.expandLayer(); };head.append(all);this.expand=all;
     const collapse = document.createElement("button");collapse.className="text-button";collapse.textContent="全部收起";
-    collapse.onclick=()=>{if(this.logic)this.logic.collapseAll();else this.ports?.collapseAll();};head.append(collapse);
+    collapse.onclick=()=>{if(this.logic)this.logic.collapseAll();else this.ports?.collapseAll();};head.append(collapse);this.collapse=collapse;
     this.more=document.createElement("button");this.more.type="button";this.more.className="btn-ghost port-view-more";this.more.hidden=true;
     this.more.title="更多视图操作";this.more.setAttribute("aria-label",this.more.title);this.more.setAttribute("aria-haspopup","menu");setIcon(this.more,"more");
     this.more.onclick=event=>{event.stopPropagation();const box=this.more.getBoundingClientRect();showCtxMenu(box.left,box.bottom,[{label:"展开全部层级",action:()=>{if(this.logic)this.logic.expandAll();else this.ports?.expandAll();}}],this.more);};head.append(this.more);
@@ -52,19 +53,24 @@ export class SignalFlowPanel {
         actions.navigate(button.dataset.file, Number(button.dataset.line));
       }
     });
-    this.hint("在源码信号上右键，选择“追踪此信号”。");
+    this.setResultControlsVisible(false);
+    this.hint();
   }
-  hint(text: string): void { this.following.textContent = text; this.following.hidden=!text; }
+  hint(text = "在源码信号上右键选择“追踪此信号”，或在编辑器中按 F1 搜索该命令。"): void { this.following.textContent = text; this.following.hidden=!text; }
+  private setResultControlsVisible(visible: boolean): void {
+    for (const element of [this.identity, this.mode, this.expand, this.collapse]) element.hidden = !visible;
+  }
   objectHint(name:string,kind:string,source:{file:string;line:number}):void {
     this.hint(`${name} 是${kind}，请选择使用它的信号进行追踪。`);
     const jump=document.createElement("button");jump.type="button";jump.className="text-button";jump.textContent="查看定义";
     jump.dataset.file=source.file;jump.dataset.line=String(source.line);jump.setAttribute("aria-label",`查看 ${name} 定义`);
     this.following.append(" ",jump);
   }
-  message(text: string): void { this.logic?.dispose(); this.logic=undefined; this.ports?.dispose(); this.ports=undefined; this.more.hidden=true; this.expand.disabled=false; this.body.classList.remove("logic-body"); this.status.textContent = text; this.status.hidden=!text; this.identity.replaceChildren(); this.body.replaceChildren(); this.body.scrollLeft=0; this.body.scrollTop=0; }
+  message(text: string): void { this.logic?.dispose(); this.logic=undefined; this.ports?.dispose(); this.ports=undefined; this.more.hidden=true; this.setResultControlsVisible(false); this.expand.disabled=false; this.body.classList.remove("logic-body"); this.status.textContent = text; this.status.hidden=!text; this.identity.replaceChildren(); this.body.replaceChildren(); this.body.scrollLeft=0; this.body.scrollTop=0; }
   capture():FlowViewState { return {open:[...this.body.querySelectorAll<HTMLDetailsElement>("details")].map(d=>d.open),left:this.body.scrollLeft,top:this.body.scrollTop,logic:this.logic?.capture(),ports:this.ports?.capture()}; }
   restore(s:FlowViewState):void { if(this.logic&&s.logic)this.logic.restore(s.logic);else if(this.ports&&s.ports)this.ports.restore(s.ports);else [...this.body.querySelectorAll<HTMLDetailsElement>("details")].forEach((d,i)=>d.open=s.open[i]??false);this.body.scrollLeft=s.left;this.body.scrollTop=s.top; }
   private identify(signal:string,path:string):void {
+    this.setResultControlsVisible(true);
     const selected=document.createElement("strong");selected.className="flow-selected";selected.textContent=signal;
     const context=document.createElement("span");context.className="flow-path";context.textContent=path;
     this.identity.replaceChildren(context,selected);this.identity.title=`回到当前信号，保留展开状态\n${path}.${signal}`;

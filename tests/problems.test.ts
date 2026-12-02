@@ -31,6 +31,34 @@ function setup(sourceMarkersVisible = true) {
   return { root, panel, callbacks };
 }
 
+it("按面板宽度切换筛选，保留同一布局下的手动选择，按筛选类别计数", () => {
+  let resize!: (width: number) => void;
+  const disconnect = vi.fn();
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: ResizeObserverCallback) {
+      resize = width => callback([{contentRect:{width}} as ResizeObserverEntry], this as unknown as ResizeObserver);
+    }
+    observe() {} disconnect = disconnect;
+  });
+  try {
+    const {root, panel} = setup();
+    panel.finish(result());
+    const toggle = root.querySelector<HTMLButtonElement>('[aria-controls="problem-filters"]')!;
+    const filters = root.querySelector<HTMLElement>(".problem-filters")!;
+    resize(960); expect(filters.hidden).toBe(false);
+    panel.setDisplayFilter({severity:"error", file:"D:/project/a.sv"});
+    filters.querySelector("input")!.focus();
+    resize(628);
+    expect(document.activeElement).toBe(toggle); expect(filters.hidden).toBe(true);
+    expect(toggle.textContent).toBe("筛选（2）");
+    toggle.click(); resize(0); resize(620);
+    expect(filters.hidden).toBe(false);
+    resize(960); resize(628); expect(filters.hidden).toBe(true);
+    panel.clearFilters(); expect(toggle.textContent).toBe("筛选");
+    panel.dispose(); expect(disconnect).toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it("源码标记开关恢复保存状态，可切换且保留诊断列表", () => {
   const { root, panel, callbacks } = setup(false);
   panel.finish(result());
